@@ -1,11 +1,11 @@
-// Customer-interface contract tests. All confirmations and payments are SIMULATED.
-// Peer native modules are intentionally replaced by the advertised interfaces. Real peer integration is a merge check.
+// Customer-interface tests. All confirmations and payments are SIMULATED and injected through trackNative's
+// read, fetchReport and saveJob options; every other module (native/policy, native/orders, native/client, swarm) is the real one.
 // Run from web/: TMPDIR="$PWD/../test/scratch" node --test tests/native-ui.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import ts from "typescript";
-import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, cpSync, existsSync, symlinkSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, cpSync, symlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
@@ -15,21 +15,18 @@ const web = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(web, "..");
 const scratch = join(root, "test/scratch");
 mkdirSync(scratch, { recursive: true });
-const fixture = join(web, "tests/fixtures/native-ui");
 const bundled = await build({
-  stdin: { contents: `export * from "./src/native/view"; export { ReportView, reportLangOf, shareHash } from "./src/pages"; export { How } from "./src/pages"; export { WalletProvider } from "./src/wallet"; export { TierTable, PayTerms, priceText } from "./src/tiers"; export { LANGS, hasEntry, setLang, tr } from "./src/i18n"; export { NATIVE_KEYS, NATIVE_ROWS } from "./src/i18n-ui/native"; export { seedNativeOrders } from "./tests/fixtures/native-ui/orders"; export { jsx } from "react/jsx-runtime"; export { renderToStaticMarkup } from "react-dom/server";`, resolveDir: web, loader: "ts" },
+  stdin: { contents: `export * from "./src/native/view"; export { nativeJobBody } from "./src/native/body"; export { eventsOf, objectiveOf } from "./src/swarm"; export { leagueByName } from "./src/games"; export { ReportView, reportLangOf, shareHash } from "./src/pages"; export { How } from "./src/pages"; export { WalletProvider } from "./src/wallet"; export { TierTable, PayTerms, priceText } from "./src/tiers"; export { LANGS, hasEntry, setLang, tr } from "./src/i18n"; export { NATIVE_KEYS, NATIVE_ROWS } from "./src/i18n-ui/native"; export { seedNativeOrders } from "./tests/fixtures/native-ui/orders"; export { jsx } from "react/jsx-runtime"; export { renderToStaticMarkup } from "react-dom/server";`, resolveDir: web, loader: "ts" },
   bundle: true, platform: "node", format: "esm", write: false, jsx: "automatic", logLevel: "silent",
   // ReactDOM's node server bundle has require() calls; use the browser SSR entry, which is still offline.
   alias: { "react-dom/server": join(web, "node_modules/react-dom/server.browser.js") },
-  plugins: [{ name: "native-peer-contracts", setup(b) {
-    b.onResolve({ filter: /(?:^|\/)native\/(?:client|orders|policy)$/ }, (args) => ({ path: join(fixture, `${args.path.split("/").at(-1)}.ts`) }));
-    b.onResolve({ filter: /^\.\/(?:client|orders)$/ }, (args) => args.importer.endsWith("native/view.tsx") ? { path: join(fixture, `${args.path.slice(2)}.ts`) } : undefined);
-    b.onLoad({ filter: /\/src\/swarm\.ts$/ }, (args) => ({ contents: readFileSync(args.path, "utf8") + `\nexport { fetchNativeReport } from ${JSON.stringify(join(fixture, "report.ts"))};`, loader: "ts" }));
-  } }],
 });
 const file = join(mkdtempSync(join(scratch, "native-ui-")), "bundle.mjs");
 writeFileSync(file, bundled.outputFiles[0].text);
-globalThis.localStorage = { getItem: () => null, setItem() {} };
+// In-memory Web Storage with key()/length, as the real native/orders module enumerates it. Never persisted.
+const store = new Map();
+globalThis.localStorage = { get length() { return store.size; }, key: (i) => [...store.keys()][i] ?? null, getItem: (k) => store.has(k) ? store.get(k) : null,
+  setItem: (k, v) => { store.set(String(k), String(v)); }, removeItem: (k) => { store.delete(k); }, clear: () => store.clear() };
 globalThis.document = { documentElement: {}, addEventListener() {}, removeEventListener() {} };
 const ui = await import(pathToFileURL(file).href);
 const { trackNative, parseNativeRoute, nativeJobHash, nativeRetryDelay, payerMatches, jsx, renderToStaticMarkup: render } = ui;
@@ -231,7 +228,7 @@ test("payer labels require a matching connected customer; local records are neve
   const state = { confirmation: confirming(), report: fetched(), loading: false, ready: true };
   assert.match(status(state), /Your confirmed order/);
   assert.doesNotMatch(status(state, { payer: STRANGER }), /Your confirmed order/);
-  ui.seedNativeOrders([{ txHash: TX, payer: PAYER, slipId: REQUEST, body: BODY, amount: "500000000000000000", createdAt: COMPLETE.deliveredAtMs, jobId: JOB },
+  ui.seedNativeOrders([{ txHash: TX, payer: PAYER, slipId: REQUEST, body: BODY, amount: "500000000000000000", createdAt: COMPLETE.deliveredAtMs, requestId: REQUEST, jobId: JOB },
     { txHash: REQUEST, payer: STRANGER, slipId: RESULT, body: "someone else's order", amount: "1", createdAt: COMPLETE.deliveredAtMs }]);
   const html = render(jsx(ui.NativeOrders, { payer: PAYER }));
   assert.match(html, /Away at Home/); assert.match(html, new RegExp(`job/${JOB}\\?tx=${TX}`));
@@ -315,23 +312,39 @@ test("known native orders use tx/job tracking links even when listed by historic
   assert.equal(ui.shareHash({ requestId: RESULT, block: 123n }), `#/r/${RESULT}/123`);
 });
 
-test("customer source typechecks with advertised peer contracts in a disposable scratch copy", () => {
+test("customer source typechecks as merged, with the real native peers, in a disposable scratch copy", () => {
   const dir = mkdtempSync(join(scratch, "native-typecheck-"));
   cpSync(join(web, "src"), join(dir, "src"), { recursive: true });
-  for (const name of ["client.ts", "orders.ts", "policy.ts"]) {
-    const target = join(dir, "src/native", name);
-    // Real merged peers take precedence. Missing wave peers use only the supplied contract fixture.
-    if (!existsSync(target)) cpSync(join(fixture, name), target);
-  }
-  for (const [name, exported, contract] of [["checkout.tsx", "NativeCheckout", "checkout.tsx"], ["swarm.ts", "fetchNativeReport", "report.ts"]]) {
-    const target = join(dir, "src", name), text = readFileSync(target, "utf8");
-    if (!new RegExp(`export (?:async )?(?:function|const) ${exported}\b`).test(text)) {
-      writeFileSync(target, text + "\n" + readFileSync(join(fixture, contract), "utf8").replace('import type { Fetched } from "../../../src/swarm";', ""));
-    }
-  }
   symlinkSync(join(web, "node_modules"), join(dir, "node_modules"), "dir");
   const config = JSON.parse(readFileSync(join(web, "tsconfig.json"), "utf8")); config.include = ["src"];
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(config));
   const checked = spawnSync(process.execPath, [join(web, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", dir], { encoding: "utf8", timeout: 60_000 });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr + (checked.error ?? ""));
+});
+
+test("the view reads a job body exactly as native/body.ts writes it (JSON with objective and outputs)", () => {
+  const league = ui.leagueByName("NBA");
+  const game = { key: "nba-401", league, label: "Away at Home", title: "Away at Home", start: "2030-04-01T12:00:00Z", espnId: "401",
+    competitors: [{ name: "Away", side: "away" }, { name: "Home", side: "home" }] };
+  const body = ui.nativeJobBody([game]);
+  const envelope = JSON.parse(body);
+  assert.equal(typeof envelope.objective, "string"); assert.ok(Array.isArray(envelope.outputs));
+  assert.ok(envelope.outputs.some((o) => o.path === "artifacts/report.json"));
+  assert.ok(!body.includes("\n1. [NBA]"), "the event line lives inside the JSON objective, not as a raw body line");
+  const events = ui.eventsOf(body);
+  assert.equal(events.length, 1); assert.equal(events[0].label, "Away at Home");
+  assert.equal(ui.reportLangOf(body), "en");
+  const f = fetched().f;
+  f.jsonOk = true;
+  f.json = { generatedAt: "2030-03-31T11:00:00Z", games: [{ espnId: "401", league: "NBA", label: "Away at Home", probability: 0.62, bookmakerProbability: 0.55,
+    verdict: "pick", confidence: "medium", pick: { market: "moneyline", selection: "Home" }, supporting: ["Verified form research"], opposing: ["Travel uncertainty"],
+    sources: [{ url: "https://www.espn.com/nba/", title: "ESPN fixture source", accessedAt: "2030-03-31T10:00:00Z" }] }] };
+  const html = status({ confirmation: confirming({ body }), report: { f, complete: true, issues: [] }, ready: true, loading: false });
+  assert.match(html, /Report ready/); assert.match(html, /Payment confirmed by IMD/);
+  assert.match(html, /Away at Home/); assert.match(html, /62%/); assert.match(html, /Verified form research/);
+  assert.match(html, /ESPN fixture source/); assert.match(html, /Travel uncertainty/);
+  assert.doesNotMatch(html, /&quot;objective&quot;|artifacts\/report\.json/, "the raw JSON envelope is never shown to the customer");
+  // Same body, unpaid: nothing from the report is rendered.
+  const unpaid = status({ confirmation: confirming({ body, paid: false }), report: { f, complete: true, issues: [] }, ready: true, loading: false });
+  assert.doesNotMatch(unpaid, /Report ready|Payment confirmed by IMD|Verified form research|62%/);
 });

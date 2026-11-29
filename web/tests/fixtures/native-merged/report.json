@@ -1,0 +1,66 @@
+{
+  "schema": "imd-picks.report/3",
+  "briefVersion": "imd-picks-brief/5.0.0",
+  "reports": [
+    {
+      "schema": "imd-picks.report/3",
+      "reportId": "offline-nba-990401",
+      "modelVersion": "offline-fixture-model",
+      "createdAt": "2035-06-01T12:00:00Z",
+      "event": {
+        "id": "nba:espn:990401", "sport": "nba", "name": "Fixture Comets at Fixture Moons", "start": "2035-06-05T18:00:00.000Z",
+        "participants": [{ "id": "nba:espn:991401", "name": "Fixture Comets" }, { "id": "nba:espn:991402", "name": "Fixture Moons" }]
+      },
+      "markets": [{
+        "id": "winner", "kind": "moneyline", "label": "Winner", "settlement": "Official fixture final result including overtime",
+        "outcomes": [
+          { "id": "nba:espn:991401", "label": "Fixture Comets", "p": 0.62, "interval": [0.5, 0.74] },
+          { "id": "nba:espn:991402", "label": "Fixture Moons", "p": 0.38, "interval": [0.26, 0.5] }
+        ],
+        "mostLikely": "nba:espn:991401", "bestValue": null, "confidence": "medium", "evidenceQuality": "moderate", "verdict": "probability-only",
+        "supporting": ["The fixture's rest model favours Comets: https://native-merged.invalid/nba/rest (2035-06-01T11:00:00Z)."],
+        "opposing": ["Rotation minutes are uncertain: https://native-merged.invalid/nba/rotation (2035-06-01T11:00:00Z)."],
+        "risks": ["No observed price; synthetic evidence only."]
+      }],
+      "sources": [
+        { "url": "https://native-merged.invalid/nba/rest", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nba/rotation", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nba/schedule", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nba/statistics", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nba/news", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" }
+      ],
+      "agents": [{ "role": "offline-test", "model": "offline-fixture-model", "participated": true, "summary": "Simulated participation only." }],
+      "timing": "pre-event", "disclaimer": "Synthetic offline fixture; not a betting recommendation."
+    },
+    {
+      "schema": "imd-picks.report/3",
+      "reportId": "offline-nhl-990402",
+      "modelVersion": "offline-fixture-model",
+      "createdAt": "2035-06-01T12:00:00Z",
+      "event": {
+        "id": "nhl:espn:990402", "sport": "nhl", "name": "Fixture Ice at Fixture Snow", "start": "2035-06-05T19:00:00.000Z",
+        "participants": [{ "id": "nhl:espn:992401", "name": "Fixture Ice" }, { "id": "nhl:espn:992402", "name": "Fixture Snow" }]
+      },
+      "markets": [{
+        "id": "winner", "kind": "moneyline", "label": "Winner", "settlement": "Official fixture final result including overtime and shootout",
+        "outcomes": [
+          { "id": "nhl:espn:992401", "label": "Fixture Ice", "p": 0.43, "interval": [0.31, 0.55] },
+          { "id": "nhl:espn:992402", "label": "Fixture Snow", "p": 0.57, "interval": [0.45, 0.69] }
+        ],
+        "mostLikely": "nhl:espn:992402", "bestValue": null, "confidence": "medium", "evidenceQuality": "moderate", "verdict": "probability-only",
+        "supporting": ["The fixture's special-teams model favours Snow: https://native-merged.invalid/nhl/special-teams (2035-06-01T11:00:00Z)."],
+        "opposing": ["The goalie is unconfirmed: https://native-merged.invalid/nhl/goalies (2035-06-01T11:00:00Z)."],
+        "risks": ["No observed price; synthetic evidence only."]
+      }],
+      "sources": [
+        { "url": "https://native-merged.invalid/nhl/special-teams", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nhl/goalies", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nhl/schedule", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nhl/statistics", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+        { "url": "https://native-merged.invalid/nhl/news", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" }
+      ],
+      "agents": [{ "role": "offline-test", "model": "offline-fixture-model", "participated": true, "summary": "Simulated participation only." }],
+      "timing": "pre-event", "disclaimer": "Synthetic offline fixture; not a betting recommendation."
+    }
+  ]
+}

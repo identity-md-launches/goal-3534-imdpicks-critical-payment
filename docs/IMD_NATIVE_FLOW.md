@@ -1,49 +1,78 @@
 # IMDPicks native IMD.fun operating guide
 
-**Release status** — Native checkout is pending integration verification. Keep `VITE_PAID_RESEARCH_OPEN` false by default. The production source imported for this wave is [AgentStewLC/launch-3500-imd-picks-complete at 741da4053db911b89b94b902c37c0df8460dadc2](https://github.com/AgentStewLC/launch-3500-imd-picks-complete/commit/741da4053db911b89b94b902c37c0df8460dadc2).
+**Release status (2026-11-29)**: the direct IMD.fun checkout is merged as source. The workflow has **not** been fully tested. No payment has been made through it. `VITE_PAID_RESEARCH_OPEN` stays off in every default and public build until the [owner's acceptance run](#owners-acceptance-run) is recorded below. The production source imported for this work is [AgentStewLC/launch-3500-imd-picks-complete at 741da4053db911b89b94b902c37c0df8460dadc2](https://github.com/AgentStewLC/launch-3500-imd-picks-complete/commit/741da4053db911b89b94b902c37c0df8460dadc2).
 
 ## Customer flow
 
-Select games → pay in IMD → follow Swarm research → receive the verified report.
+Select games → pay in IMD → Swarm research → receive report.
 
-1. **Prepare the request.** Build a research job body for the selected games. Ask for ranked predictions, probability estimates, supporting research and reliable source citations. Review the exact body with IMD's free validation endpoints before an authorized paid run. The body becomes public on-chain, so keep private data and wallet secrets out of it. IMD's protocol says, “The Intake contract takes the payment and the ask together: no request token, no x402 signature, no call to the API first.” Free validation is a preflight. [IMD Intake and job body reference](https://imd.fun/docs/llms.txt)
-2. **Pay from the customer wallet.** On Ethereum mainnet use the existing Intake v2 and IMD ERC-20 for the versioned action `job.open@job-1`. Quote the current price with `priceOf(bytes32 action, address asset)` and account for gas. The documented price was 0.5 IMD. If allowance is insufficient, the customer approves Intake, then calls `request` with the body and the current amount. Approval alone moves no IMD. Intake pulls payment with the request. New purchases use no site payment contract, developer transfer or burn transfer. Native payment provides no automatic refund or guaranteed delivery time. [IMD Intake reference](https://imd.fun/docs/llms.txt)
-3. **Confirm payment and track admission.** Use a successful receipt and the matching Intake `Requested` event to confirm the payment, binding chain, Intake, payer, action, asset and amount to the request. Retain the transaction hash, log index and on-chain request ID for recovery. Poll `GET /intake/:chainId/:transactionHash` on `https://api.imd.fun`, match that specific entry, and take the admitted job UUID from `admission.result.jobId`. Keep the on-chain request ID and the job UUID distinct. A transaction unknown to the API can still be indexing. A reverted transaction or a receipt with no matching event cannot establish payment. [IMD Intake status reference](https://imd.fun/docs/llms.txt)
-4. **Follow the job and fetch its result.** Read `GET /jobs/:id` and `GET /jobs/:id/result` using the admitted UUID. Resume tracking after reload or reconnect without another charge. Keep submitted, confirming, awaiting admission and researching states distinct. Handle transient API and download errors with bounded retries or read-only recovery. Show an Intake refusal or terminal job failure as a failure, with the transaction and job references available for support. A confirmed payment may still produce a failure. [IMD public job and result reference](https://imd.fun/docs/llms.txt)
-5. **Verify before displaying delivery.** Require successful completion for the same confirmed Intake request and the result for its admitted job. Check the completion snapshot bytes against the confirmed `resultHash` (Keccak-256), then verify the required report artifacts against the hashes in the verified snapshot. Validate the report structure and coverage of the selected games before presenting predictions, probability estimates, explanations and citations. A job status of `completed` alone is insufficient. Keep failed verification, missing files and temporary fetch errors visible as delivery problems, with a retry that only reads. Byte verification establishes integrity. The fresh acceptance run must also inspect the substance of the research and citations. [IMD completion and result reference](https://imd.fun/docs/llms.txt)
+New purchases go through IMD.fun's existing Intake only. There is no site contract, no extra transfer to the developer or burn address, and no backend signing key. The code is in [`web/src/native/`](../web/src/native/), `NativeCheckout` in [`web/src/checkout.tsx`](../web/src/checkout.tsx) and `fetchNativeReport` in [`web/src/swarm.ts`](../web/src/swarm.ts).
 
-IMD controls Swarm staffing. Exactly 1,999 agents working on an IMDPicks order is unproven and external to the client. Avoid a numeric staffing promise.
+1. **Prepare the request.** `nativeJobBody` ([`body.ts`](../web/src/native/body.ts)) builds one `research-report` body for 1–14 selected events. The body asks for predictions, probability estimates with intervals, supporting and opposing research, and at least 5 cited sources. It declares `artifacts/report.md` and `artifacts/report.json` (plus `artifacts/report.en.md` for a translated report). The body asks for no headcount. `validateNativeBody` ([`payment.ts`](../web/src/native/payment.ts)) checks it in the browser: size, JSON shape, a `research-report` objective of at most 8,000 characters, and 1–14 distinct scheduled events. IMD.fun's free check is not available to the page (see [Observed facts](#observed-facts-2026-11-29), fact A). **A body the site accepts can still be refused by IMD after payment.** The body is public on-chain, so it holds no private data. [IMD Intake and job body reference](https://imd.fun/docs/llms.txt)
+2. **Pay from the customer's wallet.** On Ethereum mainnet the customer pays Intake v2 in IMD for `job.open@job-1`. The checkout quotes `priceOf(bytes32 action, address asset)` live, reads balance, allowance and ETH for gas, and asks for an approval first when allowance is short. Intake then pulls the payment in the `request` call. The checkout refuses to send anything unless the build has `VITE_PAID_RESEARCH_OPEN=true` ([`policy.ts`](../web/src/native/policy.ts)). Native payment has no automatic refund and no guaranteed delivery time.
+3. **Confirm payment and admission.** `readNative` ([`client.ts`](../web/src/native/client.ts)) waits for 3 confirmations. It then matches the transaction, calldata, the single Intake `Requested` log and the payer's IMD `Transfer` to Intake's `payTo`. Next it polls `GET https://api.imd.fun/intake/1/<tx>` for that exact entry and takes the job UUID from `admission.result.jobId`. The on-chain request ID and the job UUID are kept separate. A 404 means the request is still being indexed. A reverted receipt is shown as failed. An Intake refusal is shown as **Research refused**, never as paid research in progress.
+4. **Track the job.** The page reads `GET /jobs/<id>` and `GET /jobs/<id>/result`. Pending, researching, verifying, failed, refused and blocked are separate states. A report is never shown as completed unless the job says `completed`, the result says `complete: true`, and there is a confirmed on-chain `Completed` log for the same request. Reload and reconnect resume from the saved transaction hash without a second charge ([`orders.ts`](../web/src/native/orders.ts), [`view.tsx`](../web/src/native/view.tsx)).
+5. **Verify before display.** `fetchNativeReport` checks the completion snapshot bytes against the on-chain `resultHash` (Keccak-256). It then checks each declared output against the SHA-256 and length in that snapshot, and validates report structure and coverage of every selected event. Missing or mismatched files stay visible as delivery problems, with a retry that only reads.
 
-The imported Ethereum configuration pins Intake v2 at `0xa43e6f75ee006411f79ac1c84120606c2330de82` and IMD at `0xd34a99bc0f67ae1bbd63c660e6d0b0dd03e263b7`. Use mainnet chain ID `1` and the versioned action encoded as a right-padded `bytes32`. Confirm the deployed contracts and current quote during fork and fresh payment verification. [Imported chain configuration](../web/src/config.ts) · [IMD Intake addresses](https://imd.fun/docs/llms.txt)
+The imported configuration ([`web/src/config.ts`](../web/src/config.ts)) pins Intake v2 at `0xa43e6f75ee006411f79ac1c84120606c2330de82`, IMD at `0xd34a99bc0f67ae1bbd63c660e6d0b0dd03e263b7`, chain ID `1` and the action `job.open@job-1` as a right-padded `bytes32`.
+
+## Observed facts (2026-11-29)
+
+Each fact is an observation on that date and holds only within its stated limit. IMD.fun can change any of them.
+
+| | Observed | Limit | What the site does |
+| --- | --- | --- | --- |
+| A | Free check `POST https://api.imd.fun/requests/check`: `OPTIONS` with `Origin: https://imdpicks.com` answers **404**. A `POST` carrying that Origin answers **403** `origin_not_allowed`. The same `POST` sent from a server (no Origin) answers **200**. | Checked from a command line, not from a browser on the live origin. Holds for this origin only. | The page cannot use the free check. The body is validated in the browser by `validateNativeBody`, and a refusal after payment is a real outcome that the page shows as **refused**. No server proxy was added. |
+| B | `GET /intake/1/<tx>`, `/jobs/<id>`, `/jobs/<id>/result` and `/artifacts/<sha256>` on `api.imd.fun` answered with `access-control-allow-origin: *`. | Simple GETs from a command line with the imdpicks.com Origin. Not rechecked in a browser on the published build. Other artifact hosts or gateways a snapshot may name were not checked. | Tracking and report reads go directly from the browser to `api.imd.fun`. |
+| C | No site signing key is needed for payment, admission, tracking or report reads. The customer's wallet signs both transactions. | The escrow verifier key (`VERIFIER_PRIVATE_KEY`) is still needed for **historical escrow orders only** (`verifyDelivery` / `rejectDelivery`). | New purchases need no backend and no secret. Never commit a key or put one in a build. |
+| D | IMD.fun's job body allows a research panel of **at most 9**. The one past IMDPicks sports order, job [`3be0bfc6-0c5d-429d-b70e-1a4c89fe2c2a`](https://api.imd.fun/jobs/3be0bfc6-0c5d-429d-b70e-1a4c89fe2c2a), shows **one accepted seat** (one `research_report` node, accepted). | One order. IMD.fun decides staffing. | The site promises **no headcount**, and no figure of 1,999 agents. The body asks the Swarm to record only the agents who actually took part. |
+| E | That order delivered **only `report.md`** as a named file ([result](https://api.imd.fun/jobs/3be0bfc6-0c5d-429d-b70e-1a4c89fe2c2a/result): one `files` entry, `artifacts/report.md`, 44,037 bytes). | One order, whose body was older than the current one. | The current body also declares `report.json`. If IMD delivers only `report.md` again, the report is shown as readable but incomplete, with `report-json` listed as missing. Nothing is invented. Whether IMD honours both declared outputs is unproven. |
+| F | `https://imdpicks.com` serves the production repository's committed `dist/` at commit `741da405`. `https://www.imdpicks.com` answers **525** (Cloudflare: TLS handshake with the origin failed). | Checked by HTTP status and by matching the hashed asset names in the served `index.html` (`index-rp56MwCp.js`, `index-DFFF40-6.css`) with that commit's `dist/index.html`. The hosting account was not inspected. | Who may publish to imdpicks.com, and how `www` should be fixed, is **the owner's decision**. This repository does not publish. |
 
 ## Historical orders and signing
 
-Native payment, public status and report retrieval require no site signing key or `VERIFIER_PRIVATE_KEY`. The customer signs wallet transactions locally. Keep wallet secrets out of source control, frontend builds, logs and support records.
+Preserve the historical escrow order lookup, settlement, refund and recovery routes, old saved orders, and the legacy on-chain report readers. Escrow `verifyDelivery` and `rejectDelivery` still require the escrow's immutable verifier. An operator who maintains historical settlement needs authorized access to that account through the legacy backend's secret store. The native purchase flow does not depend on the archive, its `/capacity` endpoint or the Worker's `PAYMENTS_OPEN` setting. The escrow checkout additionally needs `VITE_IMD_ARCHIVE_URL` to open. The native checkout needs only `VITE_PAID_RESEARCH_OPEN=true`. [Legacy Worker and Pages guide](CLOUDFLARE.md)
 
-Preserve historical escrow order lookup, settlement, refund and recovery routes, old saved orders, and the legacy on-chain report readers. Escrow `verifyDelivery` and `rejectDelivery` still require the escrow's immutable verifier. An operator who maintains historical settlement needs authorized access to that account through the legacy backend's secret store. The historical archive can assist old reads. The native purchase flow is independent of the archive and its `/capacity` endpoint, including the Worker's `PAYMENTS_OPEN` setting. The archived activation procedures cover the escrow checkout. [Legacy Worker and Pages guide](CLOUDFLARE.md)
+## Owner's acceptance run
 
-## Owner release and hosting checks
+Only the owner can do this, because it spends real IMD and publishes the site. Until every row below is filled in, **the workflow is not fully tested and the switch stays off** in every public build.
 
-- Obtain owner authorization for the production merge and static publication. Have the owner identify the current Cloudflare origin and the project or deployment that serves `imdpicks.com`. Cloudflare Pages is documented in this repository. The actual production project is unconfirmed. [Cloudflare Pages setup](CLOUDFLARE.md)
-- Keep `VITE_PAID_RESEARCH_OPEN` false in default and public builds during verification. Arrange explicit authorization for the payer and spend in a controlled test build. Record the acceptance evidence before enabling paid research in a production build.
-- From the actual production origin, verify browser CORS for Intake status, the job and result endpoints, and each artifact host or gateway the viewer uses. Check redirects and preflights where applicable. Verify that `www.imdpicks.com` serves valid TLS and reaches the intended canonical origin. Record observed browser outcomes for the release candidate.
-- On the merged build, check that disabling the switch blocks new payment while historical recovery and report routes still work. Confirm static publication serves the intended build and that native checkout can reach its public dependencies independently of the archive and capacity services.
+1. On the merged commit, from `web/`: `npm ci`, then `VITE_PAID_RESEARCH_OPEN=true npm run build`.
+2. Publish that build to the origin the owner controls (see fact F), as a test deployment or a release the owner authorizes.
+3. In a browser on that origin, connect a wallet that holds IMD for the live quote and ETH for gas. Select at least one open event and pay.
+4. Leave the page open until the report renders. Reload once during research to confirm that tracking resumes without a second charge.
+5. Fill in the record below. Then return to a build without the switch until the owner decides to release.
+
+| Record | Value |
+| --- | --- |
+| Commit and origin published | _not recorded_ |
+| Selected events and quoted price | _not recorded_ |
+| Approval transaction hash (if any) | _not recorded_ |
+| Request transaction hash | _not recorded_ |
+| On-chain request ID | _not recorded_ |
+| Admitted job ID | _not recorded_ |
+| Each state seen, in order, with time | _not recorded_ |
+| Completion transaction, `resultHash`, artifact hashes | _not recorded_ |
+| Rendered report: predictions, probabilities, research, citations (screenshot or saved page) | _not recorded_ |
+| Reload resumed without a second charge | _not recorded_ |
+
+If IMD refuses the body after payment, record the refusal as the result. It is a valid outcome to test (fact A), but it does not prove the report path.
 
 ## Verification records
 
-The imported baseline reported a passing web build, server and Worker typechecks, i18n checks and 101 passing tests. Those are historical baseline results. Native acceptance requires evidence for the merged implementation. [Imported README and validation history](../README.md)
+The merged trunk passes `npx tsc --noEmit` and `npx vite build`. 146 of its 147 tests pass. The tests are offline and simulated: they do not prove live payment, admission or delivery. The imported baseline's earlier results are historical. [Imported README and validation history](../README.md)
 
-| Evidence slot | Status for this item | Record on the merged candidate |
-| --- | --- | --- |
-| Unit tests and browser simulation | Not performed | Commit, commands and results for quote and wallet handling, receipt and admission matching, reload/reconnect, failure states, unavailable or mismatched artifacts, and the disabled release switch. |
-| Real-bytecode fork | Not performed | Chain and pinned block, contract addresses, quote, allowance and receipt evidence from deployed Intake and token bytecode. Record that the fork establishes transaction behavior. |
-| Historical replay | Not performed | Known transaction and request IDs, recovered job and result, integrity checks, and prior escrow or legacy report routes exercised. |
-| Free body check | Not performed | Selected-games fixture, versioned action, exact body checked, returned blockers and validation outcome, with no payment sent. |
-| Authorized fresh payment-to-report | Not performed | Authorization, candidate commit and origin, selected events, quoted price, receipt and log, admitted UUID, job state progression, verified result and artifact hashes, and rendered predictions, probabilities, explanations and citations. Confirm recovery after reload without a second payment. |
+| Evidence | Status |
+| --- | --- |
+| Offline unit and render tests | Recorded per wave in the wave results; simulated only |
+| Real-bytecode fork | Not performed |
+| Historical replay of job `3be0bfc6…` | Job, result and artifact reads observed (facts B, D, E); not run through the site's tracker |
+| Free body check | Not possible from the page (fact A); not performed from a server for the current body |
+| Owner's acceptance run | **Not performed: no payment was made** |
 
 ## Prior jobs
 
-- **#507 repair** — Completed and delivered a separate repository containing a site payment wrapper that conflicts with the direct Intake design. Preserve the imported trunk and use Intake directly for new orders. [Public job](https://api.imd.fun/jobs/1c21662c-024a-4c4e-afd3-811c371660f1) · [Public result](https://api.imd.fun/jobs/1c21662c-024a-4c4e-afd3-811c371660f1/result)
-- **#1113 development review** — Completed a content review with no implementation delivered. [Public job](https://api.imd.fun/jobs/084260e9-348f-4c40-b6ac-b4838d9d60d5) · [Public result](https://api.imd.fun/jobs/084260e9-348f-4c40-b6ac-b4838d9d60d5/result)
+- **#507 repair**: completed and delivered a separate repository with a site payment wrapper, which conflicts with the direct Intake design. The imported trunk is kept, and new orders use Intake directly. [Public job](https://api.imd.fun/jobs/1c21662c-024a-4c4e-afd3-811c371660f1) · [Public result](https://api.imd.fun/jobs/1c21662c-024a-4c4e-afd3-811c371660f1/result)
+- **#1113 development review**: completed a content review and delivered no implementation. [Public job](https://api.imd.fun/jobs/084260e9-348f-4c40-b6ac-b4838d9d60d5) · [Public result](https://api.imd.fun/jobs/084260e9-348f-4c40-b6ac-b4838d9d60d5/result)
 
-The full goal remains incomplete until a genuine payment-to-report run passes against the integrated implementation.
+The goal stays incomplete until the owner's acceptance run is recorded.

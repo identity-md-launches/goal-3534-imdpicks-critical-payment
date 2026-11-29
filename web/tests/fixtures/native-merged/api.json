@@ -1,0 +1,15 @@
+{
+  "intake": { "chainId": 1, "entries": [] },
+  "entry": {
+    "logIndex": 11, "kind": "request", "state": "received",
+    "action": "job.open", "actionVersion": "job-1",
+    "order": { "action": "job.open", "status": "unpaid" }
+  },
+  "admission": { "action": "job.open", "result": { "kind": "job", "jobId": "531e3682-a102-4c78-a1d0-b327c35614ea" } },
+  "job": { "id": "531e3682-a102-4c78-a1d0-b327c35614ea", "state": "executing" },
+  "result": { "jobId": "531e3682-a102-4c78-a1d0-b327c35614ea", "state": "executing", "complete": false },
+  "completion": { "state": "confirmed", "status": 0, "delivered": false },
+  "snapshot": { "jobId": "531e3682-a102-4c78-a1d0-b327c35614ea", "state": "completed", "complete": true },
+  "rateLimit": { "status": 429, "headers": { "Retry-After": "42" } },
+  "unknown": { "status": 404 }
+}

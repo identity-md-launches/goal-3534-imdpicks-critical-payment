@@ -1,6 +1,15 @@
 # IMD PICKS · Beyond the Odds
 
-**Direct IMD.fun checkout status** — New purchases are designed to use the customer's wallet and IMD.fun Intake. The native-flow changes are pending integration verification. Keep `VITE_PAID_RESEARCH_OPEN` false by default until a genuine payment-to-report run passes and the owner authorizes release. The tier pricing and Worker activation instructions below describe historical escrow operations. See the [native-flow operating guide](docs/IMD_NATIVE_FLOW.md).
+**Direct IMD.fun checkout status (2026-11-29)**: new purchases use the customer's wallet and IMD.fun's existing Intake only. There is no site contract, no extra transfer and no backend signing key. The merged trunk typechecks and builds, and 146 of 147 offline tests pass. **The payment-to-report workflow is not fully tested. No payment has been made through it.** `VITE_PAID_RESEARCH_OPEN` stays off until the owner's acceptance run is recorded in the [native-flow operating guide](docs/IMD_NATIVE_FLOW.md#owners-acceptance-run).
+
+Observed on 2026-11-29 (limits in the [guide](docs/IMD_NATIVE_FLOW.md#observed-facts-2026-11-29)):
+- The page cannot use IMD.fun's free body check (`OPTIONS` 404, `POST` with the imdpicks.com Origin 403 `origin_not_allowed`, 200 from a server only). The site validates the body itself. IMD can still refuse a body after payment, and the page then shows the order as refused.
+- Intake status, job, result and artifact reads on `api.imd.fun` answered with `access-control-allow-origin: *`.
+- No site signing key is needed for payment, admission, tracking or report reads. The escrow verifier key serves historical escrow orders only.
+- IMD.fun's job body allows a research panel of at most 9, and the one past sports order (job `3be0bfc6-0c5d-429d-b70e-1a4c89fe2c2a`) shows one accepted seat. The site promises no headcount of 1,999 agents. That order delivered only `report.md` as a named file.
+- `imdpicks.com` serves the production repository's committed `dist/` at commit `741da405`, and `www.imdpicks.com` answers 525. Who may publish is the owner's decision.
+
+The tier pricing and Worker activation instructions below describe historical escrow operations.
 
 You select the games. The Swarm does the thinking. Pick 1 to 14 upcoming UFC, NHL, NFL, NBA, MLB, tennis and football events. For **1 IMD (1–4 events), 1.5 IMD (5–9) or 2 IMD (10–14), plus Ethereum gas**, the IMD Swarm forms its own probabilities and tests them against the bookmaker's. Every analysis and result stays public on Ethereum.
 

@@ -1,0 +1,20 @@
+[
+  {
+    "key": "basketball/nba/990401",
+    "league": { "id": 3, "sport": "NBA", "name": "NBA", "path": "basketball/nba", "teams": true },
+    "espnId": "990401",
+    "start": "2035-06-05T18:00:00.000Z",
+    "title": "Offline synthetic event",
+    "label": "Fixture Comets at Fixture Moons",
+    "competitors": [{ "name": "Fixture Comets", "side": "away" }, { "name": "Fixture Moons", "side": "home" }]
+  },
+  {
+    "key": "hockey/nhl/990402",
+    "league": { "id": 1, "sport": "NHL", "name": "NHL", "path": "hockey/nhl", "teams": true },
+    "espnId": "990402",
+    "start": "2035-06-05T19:00:00.000Z",
+    "title": "Offline synthetic event",
+    "label": "Fixture Ice at Fixture Snow",
+    "competitors": [{ "name": "Fixture Ice", "side": "away" }, { "name": "Fixture Snow", "side": "home" }]
+  }
+]
