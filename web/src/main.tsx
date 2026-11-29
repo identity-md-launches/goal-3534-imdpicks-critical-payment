@@ -1,11 +1,12 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { ESCROW, IMD, PAID_RESEARCH_OPEN, etherscan, short } from "./config";
+import { IMD, etherscan, short } from "./config";
 import { LANGS, setLang, useLang, useT, type Lang } from "./i18n";
 import { GameCard, GamesList, Matchup, Slip, SPORTS, liveSlip, noVig, pct, timeFmt, toggle, tooSoon, useSchedule, useSlip } from "./games";
-import { priceText } from "./tiers";
-import { EscrowCheckout, EscrowPreview } from "./escrow";
+import { NativeCheckout } from "./checkout";
+import { NATIVE_RESEARCH_OPEN } from "./native/policy";
+import { NativeResearch, parseNativeRoute } from "./native/view";
 import { Swap } from "./swap";
 import { Admin, Dashboard, HomePerformance, How, MyResearch, ReadFailed, Record, ResearchIndex, ResearchView, shareHash } from "./pages";
 import { scanAnalyses, type Analysis } from "./swarm";
@@ -64,9 +65,9 @@ function Home({ onCheckout }: { onCheckout: () => void }) {
         <div className="hero-copy">
           <h1 id="hero-h">{t("Beyond the Odds.")}</h1>
           <p className="hero-line">{t("You select the games. The Swarm does the thinking.")}</p>
-          <p className="lede">{t("Pick 1 to 14 events. From 1 IMD, AI agents form their own probabilities and test them against the bookmaker's.")}</p>
-          <div className="cta"><a className="btn primary" href="#/sports">{t("Select events")}</a>{slip.length > 0 && <button className="btn ghost" onClick={onCheckout}>{PAID_RESEARCH_OPEN ? t("Research {n} for {p} IMD", { n: liveSlip(slip).length, p: priceText(liveSlip(slip).length) }) : t("Preview checkout")}</button>}</div>
-          {!PAID_RESEARCH_OPEN && <p className="fine pause-note" role="status">{t("Paid research is paused. You can browse events and save selections.")}</p>}
+          <p className="lede">{t("Select up to 14 games. Pay through IMD, then receive research, probability estimates and source citations.")}</p>
+          <div className="cta"><a className="btn primary" href="#/sports">{t("Select events")}</a>{slip.length > 0 && <button className="btn ghost" onClick={onCheckout}>{NATIVE_RESEARCH_OPEN ? t("Continue to IMD checkout") : t("Preview checkout")}</button>}</div>
+          {!NATIVE_RESEARCH_OPEN && <p className="fine pause-note" role="status">{t("Paid research is paused. You can browse events and save selections.")}</p>}
         </div>
         {/* V9: Next Up sits beside the hero on desktop again (a later 320px rule had collapsed the hero to one column). */}
         <aside className="hero-side" aria-labelledby="nu-h">
@@ -96,10 +97,11 @@ function Home({ onCheckout }: { onCheckout: () => void }) {
           <li key={s}><a className="tile" href="#/sports"><img src={`./img/${PHOTOS[s]}.webp`} alt="" loading="lazy" width={640} height={400} /><span>{t(s)}</span></a></li>
         ))}</ul>
       </section>
-      <section className="steps three" aria-label={t("How it works")}>
-        <div className="card step"><span className="step-n num">1</span><h3>{t("You select")}</h3><p>{t("Up to 14 events across UFC, NHL, NFL, NBA, MLB, tennis and football.")}</p></div>
-        <div className="card step"><span className="step-n num">2</span><h3>{t("The Swarm researches")}</h3><p>{t("Specialists, a model, both sides argued and a critic. No pick when there is no edge.")}</p></div>
-        <div className="card step"><span className="step-n num">3</span><h3>{t("Results stay public")}</h3><p>{t("Timestamped on Ethereum before kick-off and settled from ESPN finals, wins and losses alike.")}</p></div>
+      <section className="steps" aria-label={t("How it works")}>
+        <div className="card step"><span className="step-n num">1</span><h3>{t("Select games")}</h3><p>{t("Up to 14 events across UFC, NHL, NFL, NBA, MLB, tennis and football.")}</p></div>
+        <div className="card step"><span className="step-n num">2</span><h3>{t("Pay in IMD")}</h3><p>{t("The current IMD fee is quoted at checkout. Ethereum gas is extra.")}</p></div>
+        <div className="card step"><span className="step-n num">3</span><h3>{t("Swarm research")}</h3><p>{t("Specialists, a model, both sides argued and a critic. No pick when there is no edge.")}</p></div>
+        <div className="card step"><span className="step-n num">4</span><h3>{t("Receive report")}</h3><p>{t("Predictions, probability estimates, research and cited sources appear after verification.")}</p></div>
       </section>
       <section className="chart-grid two-col">
         <div className="card">
@@ -156,9 +158,10 @@ function App() {
   const hash = useHash();
   const slip = useSlip();
   const [pay, setPay] = useState(false);
+  const nativeRoute = parseNativeRoute(hash);
   const mine = /^#\/research\/(0x[0-9a-fA-F]{64})$/.exec(hash)?.[1];
   const pub = /^#\/r\/(0x[0-9a-fA-F]{64})\/(\d+)$/.exec(hash);
-  const page = mine || pub ? "#/research" : HIDDEN.includes(hash) ? hash : NAV.find((n) => n.hash === hash)?.hash ?? "#/";
+  const page = nativeRoute ? "#/native" : mine || pub ? "#/research" : HIDDEN.includes(hash) ? hash : NAV.find((n) => n.hash === hash)?.hash ?? "#/";
   const checkout = () => setPay(true);
   useEffect(() => { document.title = page === "#/" ? `IMD PICKS · ${t("Beyond the Odds.").replace(/\.$/, "")}` : `${t(NAV.find((n) => n.hash === page)?.label ?? (page === "#/admin" ? "Admin" : "Research"))} · IMD PICKS`; }, [page, lang]); // eslint-disable-line
   return (
@@ -184,24 +187,24 @@ function App() {
         {page === "#/picks" && <Picks onCheckout={checkout} />}
         {page === "#/research" && (mine ? <MyResearch slipId={mine} /> : pub ? <ResearchView requestId={pub[1] as `0x${string}`} block={BigInt(pub[2])} /> : <ResearchIndex />)}
         {page === "#/mine" && <Dashboard />}
+        {nativeRoute && <NativeResearch route={nativeRoute} />}
         {page === "#/record" && <Record />}
         {page === "#/swap" && (<><h1 className="page-h">{t("Swap")}</h1><p className="muted lede-s">{t("Swap between ETH, IMD, USDC and USDT from your own wallet. Quotes from the KyberSwap aggregator, with no platform fee.")}</p><div className="swap-wrap"><Swap /></div></>)}
         {page === "#/admin" && <Admin />}
         {page === "#/how" && <How />}
       </main>
-      {slip.length > 0 && !pay && (
+      {slip.length > 0 && !pay && !nativeRoute && (
         <div className="dock" role="region" aria-label={t("Selection")}>
           {page === "#/picks" ? <button className="dock-l linkish plain" onClick={() => document.getElementById("picks-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("{n} selected · save", { n: slip.length })}</button>
             : <a href="#/picks" className="dock-l">{t("{n} selected · review", { n: slip.length })}</a>}
-          <button className="btn primary small" onClick={checkout} disabled={!liveSlip(slip).length}>{PAID_RESEARCH_OPEN ? t("Research for {p} IMD", { p: priceText(liveSlip(slip).length) }) : t("Preview checkout")}</button>
+          <button className="btn primary small" onClick={checkout} disabled={!liveSlip(slip).length}>{NATIVE_RESEARCH_OPEN ? t("Continue to IMD checkout") : t("Preview checkout")}</button>
         </div>
       )}
       <footer className="foot wrap">
         <div className="foot-brand"><Brand /><p className="fine">{t("Research, not betting advice. No profit is guaranteed. 18+ or the legal age where you live. Help: 1-800-GAMBLER.")}</p></div>
-        <p className="fine">{t("1 IMD for 1–4 events, 1.5 IMD for 5–9, 2 IMD for 10–14, plus gas.")} {t("Paid in the IMD token {token} on Ethereum Mainnet. Every payment is public on Etherscan.", { token: short(IMD) })} <a href={etherscan("token", IMD)} target="_blank" rel="noreferrer">Etherscan</a> · <a href="#/how">{t("Payment terms and disclosures")}</a></p>
+        <p className="fine">{t("The current IMD fee is quoted at checkout. Ethereum gas is extra.")} {t("Paid in the IMD token {token} on Ethereum Mainnet. Every payment is public on Etherscan.", { token: short(IMD) })} <a href={etherscan("token", IMD)} target="_blank" rel="noreferrer">Etherscan</a> · <a href="#/how">{t("Payment terms and disclosures")}</a></p>
       </footer>
-      {/* V9: the legacy four-transfer checkout cannot charge tier prices atomically, so new orders only ever go through the escrow. */}
-      {pay && (ESCROW ? <EscrowCheckout onClose={() => setPay(false)} /> : <EscrowPreview onClose={() => setPay(false)} />)}
+      {pay && <NativeCheckout onClose={() => setPay(false)} onSubmitted={(txHash: string) => { setPay(false); location.hash = `#/tx/${txHash}`; }} />}
     </>
   );
 }

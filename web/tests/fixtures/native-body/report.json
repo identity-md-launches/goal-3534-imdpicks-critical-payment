@@ -1,0 +1,37 @@
+{
+  "schema": "imd-picks.report/3",
+  "briefVersion": "imd-picks-brief/5.0.0",
+  "reports": [{
+    "schema": "imd-picks.report/3",
+    "reportId": "offline-fixture-only",
+    "modelVersion": "offline-fixture-model",
+    "createdAt": "2035-06-01T12:00:00Z",
+    "event": {
+      "id": "ufc:espn:990001", "sport": "ufc", "name": "Fixture Á at Fixture Б",
+      "start": "2035-06-05T18:00:00.000Z",
+      "participants": [{ "id": "ufc:espn:991001", "name": "Fixture Á" }, { "id": "ufc:espn:991002", "name": "Fixture Б" }]
+    },
+    "markets": [{
+      "id": "winner", "kind": "moneyline", "label": "Winner", "settlement": "Official fixture result",
+      "outcomes": [
+        { "id": "ufc:espn:991001", "label": "Fixture Á", "p": 0.55, "interval": [0.35, 0.75] },
+        { "id": "ufc:espn:991002", "label": "Fixture Б", "p": 0.45, "interval": [0.25, 0.65] }
+      ],
+      "mostLikely": "ufc:espn:991001", "bestValue": null,
+      "confidence": "low", "evidenceQuality": "weak", "verdict": "probability-only",
+      "supporting": ["Synthetic claim [fixture source](https://native-body.invalid/statistics), accessed 2035-06-01T11:00:00Z"],
+      "opposing": ["Synthetic counterargument [fixture source](https://native-body.invalid/context), accessed 2035-06-01T11:00:00Z"],
+      "risks": ["No observed price; offline test evidence only."]
+    }],
+    "sources": [
+      { "url": "https://native-body.invalid/statistics", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+      { "url": "https://native-body.invalid/context", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+      { "url": "https://native-body.invalid/schedule", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+      { "url": "https://native-body.invalid/lineup", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" },
+      { "url": "https://native-body.invalid/news", "fetchedAt": "2035-06-01T11:00:00Z", "kind": "fixture" }
+    ],
+    "agents": [{ "role": "offline-test", "model": "offline-fixture-model", "participated": true, "summary": "Simulated participation only." }],
+    "timing": "pre-event",
+    "disclaimer": "Synthetic offline fixture; not a delivered report or a betting recommendation."
+  }]
+}

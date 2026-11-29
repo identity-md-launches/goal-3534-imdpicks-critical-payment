@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ARCHIVE_URL, MAX_GAMES, PAID_RESEARCH_OPEN } from "./config";
+import { ARCHIVE_URL, MAX_GAMES } from "./config";
 import { TIERS, countdownParts, leadFor, recheck, recheckAgainstFeed, type LatencyStats } from "./engine/deadline";
 import { LOCALES, getLang, useT } from "./i18n";
 import { formScore, lineLabels, summaryOf, type Summary } from "./insight";
 import { QUESTION_MAX, setQuestion, toggleFavorite, useFavorites, useQuestion } from "./prefs";
-import { TierTable, priceText } from "./tiers";
+import { TierTable } from "./tiers";
+import { NATIVE_RESEARCH_OPEN } from "./native/policy";
 import { cleanLabel } from "./engine/labels";
 
 export type League = { id: number; sport: string; name: string; path: string; teams: boolean };
@@ -465,15 +466,13 @@ export function Slip({ onCheckout }: { onCheckout: () => void }) {
           <div className="slip-tools"><span className="fine">{t("Saved automatically in this browser.")}</span><button className="linkish plain fine" onClick={clearSlip}>{t("Clear all")}</button></div>
           <label className="q-field"><span className="fine strong">{t("Follow-up question for the Swarm (optional)")}</span>
             <textarea rows={2} maxLength={QUESTION_MAX} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t("e.g. How much does the back-to-back schedule matter?")} /></label>
-          {question.trim() && <p className="fine">{t("Included in the next analysis of this selection at the same tier price. Asking about a selection already researched starts a new analysis, priced by its number of events.")}</p>}
+          {question.trim() && <p className="fine">{t("Your question is included in the next research brief. A follow-up is a new job, quoted at checkout.")}</p>}
         </>
       )}
-      <div className="price"><span>{t("One analysis")}</span><span className="total num">{priceText(ok.length)} IMD</span></div>
       <TierTable n={ok.length} compact />
-      <p className="fine">{t("plus Ethereum gas")}</p>
       {gone.length > 0 && <p className="note err" role="status">{t("{n} events passed their research deadline and will be left out: {x}", { n: gone.length, x: gone.map((g) => g.label).join(", ") })}</p>}
       {ok.length > 0 && <p className="fine">{t("Estimated delivery about {m} min after payment", { m: leadFor(ok.length, getLatency()).estimatedDeliveryMin })}</p>}
-      <button className="btn primary block" disabled={ok.length === 0} onClick={onCheckout}>{ok.length ? (!PAID_RESEARCH_OPEN ? t("Preview checkout") : ok.length === 1 ? t("Research 1 event for {p} IMD", { p: priceText(1) }) : t("Research {n} events for {p} IMD", { n: ok.length, p: priceText(ok.length) })) : t("Add an event to continue")}</button>
+      <button className="btn primary block" disabled={ok.length === 0} onClick={onCheckout}>{ok.length ? (NATIVE_RESEARCH_OPEN ? t("Continue to IMD checkout") : t("Preview checkout")) : t("Add an event to continue")}</button>
       {s.length > 0 && (
         <form className="save-row" onSubmit={(e) => { e.preventDefault(); saveSelection(name.trim()); setName(""); setSavedMsg(t("Saved to My Research.")); }}>
           <label className="sr" htmlFor="save-name">{t("Name this selection")}</label>

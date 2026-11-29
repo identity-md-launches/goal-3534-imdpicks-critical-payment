@@ -1,4 +1,4 @@
-import { parseBundle, type Bundle } from "./engine/report";
+import { parseBundle, purchasedEventIds, validateBundle, type Bundle } from "./engine/report";
 import { classifyLegs, type LegInput, type LegSettlement } from "./engine/legs";
 import { hexToString, keccak256, sha256, type Address, type Hash } from "viem";
 import { ARCHIVE_URL, BURN, BURN_SHARE, DEV_SHARE_V1, IMD, INTAKE, INTAKE_DEPLOY_BLOCK, JOB_ACTION, LEGS_V2, WALLET_1, WALLET_2, W1_SHARE, W2_SHARE, erc20Abi, intakeAbi, publicClient, type LegTag } from "./config";
@@ -676,3 +676,181 @@ export function lineSettle(market: string, selection: string, line: number | str
 let feedback = "";
 export const setFeedback = (f: string) => { feedback = f; saveFeedback(f); };
 export const getFeedback = () => feedback || loadFeedback();
+
+/* ---------- Native IMD.fun delivery: completion snapshot -> hashed artifacts -> validated report ---------- */
+
+/** The largest completion snapshot read (the historical one is ~1.5 kB) and the largest artifact read. */
+export const NATIVE_SNAPSHOT_MAX = 1_000_000;
+export const NATIVE_ARTIFACT_MAX = 8_000_000;
+/** Outputs a new order must deliver when its body declares none. */
+export const NATIVE_DEFAULT_OUTPUTS = ["report.md", "report.json"] as const;
+export type DeclaredOutput = { name: string; mediaType?: string };
+type SnapshotFile = { name?: string; path?: string; hash?: string; mediaType?: string; bytes?: number; url?: string };
+export type NativeSnapshot = { jobId?: string; state?: string; complete?: boolean; files?: SnapshotFile[] };
+
+const lowerBase = (s: string) => s.split(/[\\/]/).pop()!.split("?")[0].toLowerCase();
+const mediaFamily = (name: string, mt?: string) => (/json/i.test(mt ?? "") || /\.json$/i.test(name) ? "json" : /markdown|text\/plain/i.test(mt ?? "") || /\.md$/i.test(name) ? "md" : "other");
+
+/**
+ * The outputs a request body declares: `outputs` (strings or {name|path, mediaType}) in the JSON body, else the
+ * default report.md + report.json. A body that is not JSON (historical plain text) declares the defaults.
+ */
+export function declaredOutputs(body: string): DeclaredOutput[] {
+  let raw: unknown;
+  try { raw = (JSON.parse(body) as { outputs?: unknown })?.outputs; } catch { /* plain-text body */ }
+  const list = Array.isArray(raw) ? raw.map((o): DeclaredOutput | null => typeof o === "string" ? { name: lowerBase(o) } : o && typeof o === "object" && typeof ((o as SnapshotFile).path ?? (o as SnapshotFile).name) === "string" ? { name: lowerBase(((o as SnapshotFile).path ?? (o as SnapshotFile).name)!), mediaType: typeof (o as SnapshotFile).mediaType === "string" ? (o as SnapshotFile).mediaType : undefined } : null).filter((o): o is DeclaredOutput => !!o && !!o.name) : [];
+  const names = new Set(list.map((o) => o.name));
+  for (const d of NATIVE_DEFAULT_OUTPUTS) if (!names.has(d)) list.push({ name: d });
+  return list;
+}
+
+/** Matches one declared output to a snapshot file by path/name base name and compatible media type; null when absent or ambiguous. */
+export function matchOutput(out: DeclaredOutput, files: SnapshotFile[]): SnapshotFile | null {
+  const hits = files.filter((f) => [f.path, f.name].some((n) => typeof n === "string" && lowerBase(n) === out.name)
+    && mediaFamily(out.name, f.mediaType) === mediaFamily(out.name, out.mediaType) && (!out.mediaType || !f.mediaType || out.mediaType.split(";")[0].trim().toLowerCase() === f.mediaType.split(";")[0].trim().toLowerCase()));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** Reads at most `max` bytes; throws past the bound so an oversized body is never half-used. */
+async function boundedBytes(res: Response, max: number): Promise<Uint8Array> {
+  const len = Number(res.headers.get("content-length"));
+  if (Number.isFinite(len) && len > max) throw new Error(`body ${len} bytes exceeds ${max}`);
+  if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); if (b.length > max) throw new Error(`body exceeds ${max}`); return b; }
+  const reader = res.body.getReader(); const parts: Uint8Array[] = []; let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await reader.cancel().catch(() => {}); throw new Error(`body exceeds ${max} bytes`); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+/**
+ * Bounded download over the existing gateways (ipfs://) or one HTTPS URL, retried once per source. A source whose
+ * bytes fail `accept` is skipped while another may still have the right ones. Final redirects off HTTPS and network
+ * (CORS) failures are reported, never followed elsewhere.
+ */
+async function nativeDownload(uri: string, max: number, accept: (b: Uint8Array) => boolean, signal?: AbortSignal): Promise<{ bytes?: Uint8Array; url: string; errs: string[]; wrong?: Uint8Array }> {
+  const errs: string[] = [];
+  let urls: string[];
+  if (uri.startsWith("ipfs://")) urls = GATEWAYS.map((_, i) => gateway(uri, i));
+  else if (/^https:\/\//i.test(uri)) urls = [uri];
+  else return { url: uri, errs: [`not an ipfs:// or https:// URL: ${uri.slice(0, 80)}`] };
+  let wrong: Uint8Array | undefined;
+  for (const url of urls) for (let attempt = 0; attempt < 2; attempt++) {
+    if (signal?.aborted) return { url, errs: [...errs, "aborted"], wrong };
+    let host = url; try { host = new URL(url).host; } catch { /* keep raw */ }
+    try {
+      const res = await fetch(url, { signal, redirect: "follow" });
+      if (res.url && !/^https:\/\//i.test(res.url)) { errs.push(`${host} redirected off HTTPS`); break; }
+      if (!res.ok) { errs.push(`${host} HTTP ${res.status}`); if (res.status >= 500 || res.status === 429) continue; break; }
+      const bytes = await boundedBytes(res, max);
+      if (!accept(bytes)) { wrong ??= bytes; errs.push(`${host} wrong bytes`); break; }
+      return { bytes, url, errs };
+    } catch (e) {
+      if (signal?.aborted) return { url, errs: [...errs, "aborted"], wrong };
+      const m = String((e as Error)?.message ?? e);
+      errs.push(`${host} ${/failed to fetch|networkerror|load failed|cors/i.test(m) ? "network or CORS failure" : m.slice(0, 60)}`);
+      if (/exceeds/.test(m)) break;
+    }
+  }
+  return { url: urls[0], errs, wrong };
+}
+
+const isSha256Hex = (h: unknown): h is string => typeof h === "string" && /^(0x)?[0-9a-f]{64}$/i.test(h);
+const sha256Matches = (b: Uint8Array, h: string) => sha256(b) === `0x${h.replace(/^0x/i, "").toLowerCase()}`;
+
+/** Citation checks the v3 validator leaves open: every source has an http(s) URL and a parseable fetch time. */
+function citationErrors(reports: { event?: { id?: string }; sources?: { url?: unknown; fetchedAt?: unknown }[] }[]): string[] {
+  const e: string[] = [];
+  for (const r of reports) {
+    const id = r?.event?.id ?? "?";
+    if (!Array.isArray(r?.sources) || !r.sources.length) { e.push(`${id}: no citations`); continue; }
+    r.sources.forEach((s, i) => {
+      if (typeof s?.url !== "string" || !/^https?:\/\/[^\s]+$/i.test(s.url)) e.push(`${id}: citation ${i + 1} has no http(s) URL`);
+      if (typeof s?.fetchedAt !== "string" || !Number.isFinite(Date.parse(s.fetchedAt))) e.push(`${id}: citation ${i + 1} has no fetch time`);
+    });
+  }
+  return e;
+}
+
+/**
+ * Reads a native IMD.fun delivery. `uri` is the completion URI the chain recorded and `resultHash` its Keccak-256:
+ * the ORIGINAL snapshot bytes at that URI are hashed (never re-serialized JSON, never the mutable /jobs/<id>/result).
+ * The snapshot must name `jobId`, say complete:true and state "completed"; each declared output is matched to one
+ * snapshot file and its SHA-256 and length checked before its text is used. `complete` is true only when report.md,
+ * report.json and every declared output verified, the bundle covers every purchased event, and schema, probability,
+ * citation and timing validation (against `deliveredAtMs`, the confirmed delivery time) all pass.
+ * Hash integrity proves the bytes are the delivered ones; it is not a factual verification of the research.
+ */
+export async function fetchNativeReport(input: { requestId: string; jobId: string; body: string; resultHash: string; uri: string; deliveredAtMs: number }, signal?: AbortSignal): Promise<{ f: Fetched; complete: boolean; issues: string[] }> {
+  const issues: string[] = [];
+  const { requestId, jobId, body, resultHash, uri, deliveredAtMs } = input;
+  const h = (resultHash.startsWith("0x") ? resultHash : `0x${resultHash}`).toLowerCase();
+  const hashKnown = /^0x[0-9a-f]{64}$/.test(h) && !/^0x0+$/.test(h);
+  if (!hashKnown) issues.push("no completion hash recorded: the snapshot cannot be verified");
+  const snap = await nativeDownload(uri, NATIVE_SNAPSHOT_MAX, (b) => !hashKnown || keccak256(b) === h, signal);
+  const raw = snap.bytes ?? snap.wrong;
+  if (!raw) return { f: { url: snap.url, hashOk: null, jsonOk: false, requestId }, complete: false, issues: [...issues, `completion snapshot unreadable: ${snap.errs.join("; ")}`] };
+  const hashOk = hashKnown ? keccak256(raw) === h : null;
+  const base: Fetched = { url: snap.url, hashOk, jsonOk: false, requestId };
+  if (hashOk !== true) return { f: base, complete: false, issues: [...issues, ...(hashOk === false ? ["completion snapshot bytes do not match the recorded Keccak-256 hash"] : [])] };
+  let s: NativeSnapshot;
+  try { s = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)) as NativeSnapshot; } catch { return { f: base, complete: false, issues: ["completion snapshot is not JSON"] }; }
+  if (!s || typeof s !== "object" || Array.isArray(s)) return { f: base, complete: false, issues: ["completion snapshot is not an object"] };
+  const fatal: string[] = [];
+  if (s.jobId !== jobId) fatal.push(`snapshot is for job ${String(s.jobId)}, not ${jobId}`);
+  if (s.complete !== true) fatal.push("snapshot does not say complete:true");
+  if (s.state !== "completed") fatal.push(`snapshot state is ${String(s.state)}, not completed`);
+  if (fatal.length) return { f: base, complete: false, issues: fatal };
+  const files = (Array.isArray(s.files) ? s.files : []).filter((x) => x && typeof x === "object").slice(0, MANIFEST_MAX_FILES);
+  if (Array.isArray(s.files) && s.files.length > MANIFEST_MAX_FILES) issues.push(`snapshot lists ${s.files.length} files; only ${MANIFEST_MAX_FILES} are read`);
+
+  const artifacts: Artifact[] = [], bodies: Record<string, string> = {}, missing: string[] = [];
+  for (const out of declaredOutputs(body)) {
+    const f = matchOutput(out, files);
+    if (!f) { missing.push(out.name); issues.push(`${out.name}: declared output not in the snapshot (or ambiguous / wrong media type)`); continue; }
+    const url = typeof f.url === "string" ? f.url : "";
+    if (!isSha256Hex(f.hash) || !Number.isInteger(f.bytes) || (f.bytes as number) < 0) { missing.push(out.name); artifacts.push({ name: out.name, url, mediaType: f.mediaType, ok: null, err: "no SHA-256/length" }); issues.push(`${out.name}: snapshot gives no SHA-256 and length`); continue; }
+    if (!/^(https:\/\/|ipfs:\/\/)/i.test(url)) { missing.push(out.name); artifacts.push({ name: out.name, url, mediaType: f.mediaType, ok: null, err: "not HTTPS" }); issues.push(`${out.name}: artifact URL is not HTTPS`); continue; }
+    if ((f.bytes as number) > NATIVE_ARTIFACT_MAX) { missing.push(out.name); artifacts.push({ name: out.name, url, mediaType: f.mediaType, bytes: f.bytes, ok: null, err: "too large" }); issues.push(`${out.name}: ${f.bytes} bytes exceeds the read bound`); continue; }
+    const ok = (b: Uint8Array) => b.length === f.bytes && sha256Matches(b, f.hash!);
+    const d = await nativeDownload(url, (f.bytes as number) + 1, ok, signal);
+    if (!d.bytes) {
+      missing.push(out.name);
+      const err = d.wrong ? (d.wrong.length !== f.bytes ? `length ${d.wrong.length} != ${f.bytes}` : "SHA-256 mismatch") : d.errs.join("; ");
+      artifacts.push({ name: out.name, url, mediaType: f.mediaType, bytes: d.wrong?.length, ok: d.wrong ? false : null, err });
+      issues.push(`${out.name}: not verified (${err})`); continue;
+    }
+    artifacts.push({ name: out.name, url: d.url, mediaType: f.mediaType, bytes: d.bytes.length, ok: true });
+    try { bodies[out.name] = new TextDecoder("utf-8", { fatal: true }).decode(d.bytes); } catch { missing.push(out.name); issues.push(`${out.name}: not UTF-8 text`); }
+  }
+
+  const text = bodies["report.md"];
+  const f: Fetched = { ...base, artifacts, bodies, missing, manifest: files as ManifestFile[], text, textUrl: text !== undefined ? artifacts.find((a) => a.name === "report.md")?.url : undefined, textOk: text !== undefined };
+  let complete = missing.length === 0;
+  if (!Number.isFinite(deliveredAtMs) || deliveredAtMs <= 0) { issues.push("no confirmed delivery time: timing cannot be checked"); complete = false; }
+  const jsonBody = bodies["report.json"];
+  if (jsonBody === undefined) {
+    complete = false;
+    issues.push("missing structured output: no verified report.json (historical Markdown-only delivery is shown as text only)");
+    // Predictions recovered from the hashed Markdown keep their provenance; no report.json is made up.
+    const e = text !== undefined ? embedded(text) ?? fromSummaryTable(text) : undefined;
+    if (e) { f.json = e; f.jsonOk = true; f.jsonSource = "embedded"; }
+    return { f, complete, issues };
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(jsonBody); } catch { issues.push("report.json is not JSON"); return { f, complete: false, issues }; }
+  const b = parseBundle(parsed);
+  if (!b) { issues.push("report.json is not an imd-picks.report/3 bundle"); return { f, complete: false, issues }; }
+  if (b.requestId && b.requestId.toLowerCase() !== requestId.toLowerCase()) { issues.push(`report.json is for request ${b.requestId}`); complete = false; }
+  const purchased = purchasedEventIds(body);
+  const v = validateBundle(b, deliveredAtMs, { purchased: purchased.length ? purchased : undefined, maxEvents: purchased.length || undefined, requireComplete: true });
+  const cites = citationErrors(b.reports);
+  if (v.errors.length || cites.length) { issues.push(...v.errors, ...cites); complete = false; }
+  try { f.json = legacyFromV3({ ...b, reports: v.reports }); f.jsonOk = true; f.jsonSource = "artifact"; } catch { issues.push("report.json could not be read into the report view"); complete = false; }
+  return { f, complete, issues };
+}

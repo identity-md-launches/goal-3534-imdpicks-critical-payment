@@ -1,5 +1,7 @@
 # IMD PICKS · Beyond the Odds
 
+**Direct IMD.fun checkout status** — New purchases are designed to use the customer's wallet and IMD.fun Intake. The native-flow changes are pending integration verification. Keep `VITE_PAID_RESEARCH_OPEN` false by default until a genuine payment-to-report run passes and the owner authorizes release. The tier pricing and Worker activation instructions below describe historical escrow operations. See the [native-flow operating guide](docs/IMD_NATIVE_FLOW.md).
+
 You select the games. The Swarm does the thinking. Pick 1 to 14 upcoming UFC, NHL, NFL, NBA, MLB, tennis and football events. For **1 IMD (1–4 events), 1.5 IMD (5–9) or 2 IMD (10–14), plus Ethereum gas**, the IMD Swarm forms its own probabilities and tests them against the bookmaker's. Every analysis and result stays public on Ethereum.
 
 This is the existing IMD PICKS site, upgraded in place. Payment, wallet, swap, duplicate-payment, report retrieval and settlement logic from the earlier rounds is kept. Orders saved under `imd-picks:orders` still open, and on-chain bodies in both older formats still parse. The current domain, **imd-picks-you-select-the-ga-e617.imd.site**, is preserved: `canonical`, `og:url` and `og:image` point at it. The `imdpicksai.imd.site` alias is not configured, because hosting and naming are done by the IMD publisher after this job, not from this repository.
@@ -88,7 +90,7 @@ cd web && node --test tests/*.test.mjs server/indexer.test.mjs           # engin
 cd web && node scripts/gen-abi.mjs && npx tsc --noEmit -p server         # TS ABI and indexer typecheck
 ```
 
-Production setup and activation (current): [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). It covers the settlement Worker (D1, cron, secrets, CORS), the Pages build, both activation switches (`PAYMENTS_OPEN` on the Worker, `VITE_PAID_RESEARCH_OPEN` at build time), free-tier limits and costs, and the owner's live checklist. `docs/ACTIVATION.md` (the always-on VM in `deploy/`) is the older alternative. Its contract constants still hold, but its keeper setup is superseded by the Worker. The deployment notes in `docs/OPERATIONS.md` and `docs/PAYMENT_ENGINE.md` are superseded.
+Historical escrow setup and activation: [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). It covers the settlement Worker (D1, cron, secrets, CORS), the Pages build, both activation switches (`PAYMENTS_OPEN` on the Worker, `VITE_PAID_RESEARCH_OPEN` at build time), free-tier limits and costs, and the owner's live checklist. `docs/ACTIVATION.md` (the always-on VM in `deploy/`) is the older alternative. Its contract constants still hold, but its keeper setup is superseded by the Worker. The deployment notes in `docs/OPERATIONS.md` and `docs/PAYMENT_ENGINE.md` are superseded.
 
 `dist/` is the committed static export. Vite uses `base: "./"`, so every asset URL is relative. Fonts and photos are bundled locally, and the export works at an IPFS gateway subpath or an ENS name. Nothing was published from here.
 
