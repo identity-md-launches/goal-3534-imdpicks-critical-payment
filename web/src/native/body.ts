@@ -7,6 +7,24 @@ import { REPORT_SCHEMA } from "../engine/report";
 const OBJECTIVE_MAX = 8_000;
 const BODY_MAX_BYTES = 16_384;
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+// Catalogue templates (web/src/i18n-ui/checkout.ts). The English message is the template with its values filled.
+const OBJECTIVE_LIMIT = "Research objective exceeds {OBJECTIVE_MAX} characters ({objective_length}); shorten the question, feedback or selection details. No events were dropped.";
+const BYTES_LIMIT = "Research job body exceeds {BODY_MAX_BYTES} UTF-8 bytes ({bytes}); shorten the question, feedback or selection details. No events were dropped.";
+
+/**
+ * A protocol size limit error. `message` is the English text; `template` and `values` let the page
+ * translate it with t(template, values), since a message containing numbers never matches a catalogue key.
+ */
+export class NativeBodyLimitError extends RangeError {
+  readonly template: string;
+  readonly values: Record<string, number>;
+  constructor(template: string, values: Record<string, number>) {
+    super(Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(String(value)), template));
+    this.name = "RangeError";
+    this.template = template;
+    this.values = values;
+  }
+}
 
 function requiredLine(value: string, field: string): string {
   const line = oneLine(value);
@@ -89,12 +107,12 @@ export function nativeJobBody(games: Game[], question = "", feedback = "", lang 
     "Events:", ...lines,
   ].join("\n");
   if (objective.length > OBJECTIVE_MAX) {
-    throw new RangeError(`Research objective exceeds ${OBJECTIVE_MAX} characters (${objective.length}); shorten the question, feedback or selection details. No events were dropped.`);
+    throw new NativeBodyLimitError(OBJECTIVE_LIMIT, { OBJECTIVE_MAX, objective_length: objective.length });
   }
   const body = JSON.stringify({ skill: "research-report", objective, outputs, minCitations: 5, github: false });
   const bytes = new TextEncoder().encode(body).byteLength;
   if (bytes < 1 || bytes > BODY_MAX_BYTES) {
-    throw new RangeError(`Research job body exceeds ${BODY_MAX_BYTES} UTF-8 bytes (${bytes}); shorten the question, feedback or selection details. No events were dropped.`);
+    throw new NativeBodyLimitError(BYTES_LIMIT, { BODY_MAX_BYTES, bytes });
   }
   return body;
 }

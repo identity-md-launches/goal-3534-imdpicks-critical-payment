@@ -1,6 +1,6 @@
 # IMD PICKS · Beyond the Odds
 
-**Direct IMD.fun checkout status (2026-11-29)**: new purchases use the customer's wallet and IMD.fun's existing Intake only. There is no site contract, no extra transfer and no backend signing key. The merged trunk typechecks and builds, and 146 of 147 offline tests pass. **The payment-to-report workflow is not fully tested. No payment has been made through it.** `VITE_PAID_RESEARCH_OPEN` stays off until the owner's acceptance run is recorded in the [native-flow operating guide](docs/IMD_NATIVE_FLOW.md#owners-acceptance-run).
+**Direct IMD.fun checkout status (2026-11-29)**: new purchases use the customer's wallet and IMD.fun's existing Intake only. There is no site contract, no extra transfer and no backend signing key. At commit 28ff85f the trunk typechecks, and 214 of its 216 offline tests pass (2 are marked todo). **The payment-to-report workflow is not fully tested. No payment has been made through it.** `VITE_PAID_RESEARCH_OPEN` stays off until the owner's acceptance run is recorded in the [native-flow operating guide](docs/IMD_NATIVE_FLOW.md#owners-acceptance-run).
 
 Observed on 2026-11-29 (limits in the [guide](docs/IMD_NATIVE_FLOW.md#observed-facts-2026-11-29)):
 - The page cannot use IMD.fun's free body check (`OPTIONS` 404, `POST` with the imdpicks.com Origin 403 `origin_not_allowed`, 200 from a server only). The site validates the body itself. IMD can still refuse a body after payment, and the page then shows the order as refused.
@@ -11,7 +11,7 @@ Observed on 2026-11-29 (limits in the [guide](docs/IMD_NATIVE_FLOW.md#observed-f
 
 The tier pricing and Worker activation instructions below describe historical escrow operations.
 
-You select the games. The Swarm does the thinking. Pick 1 to 14 upcoming UFC, NHL, NFL, NBA, MLB, tennis and football events. For **1 IMD (1–4 events), 1.5 IMD (5–9) or 2 IMD (10–14), plus Ethereum gas**, the IMD Swarm forms its own probabilities and tests them against the bookmaker's. Every analysis and result stays public on Ethereum.
+You select the games. The Swarm does the thinking. Pick 1 to 14 upcoming UFC, NHL, NFL, NBA, MLB, tennis and football events. For **the price IMD.fun's Intake quotes live at checkout, plus Ethereum gas** (the older escrow tiers of 1 / 1.5 / 2 IMD apply to historical escrow orders only), the IMD Swarm forms its own probabilities and tests them against the bookmaker's. Every analysis and result stays public on Ethereum.
 
 This is the existing IMD PICKS site, upgraded in place. Payment, wallet, swap, duplicate-payment, report retrieval and settlement logic from the earlier rounds is kept. Orders saved under `imd-picks:orders` still open, and on-chain bodies in both older formats still parse. The current domain, **imd-picks-you-select-the-ga-e617.imd.site**, is preserved: `canonical`, `og:url` and `og:image` point at it. The `imdpicksai.imd.site` alias is not configured, because hosting and naming are done by the IMD publisher after this job, not from this repository.
 

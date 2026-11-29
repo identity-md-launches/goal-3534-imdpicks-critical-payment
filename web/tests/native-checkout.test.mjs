@@ -38,7 +38,7 @@ const {
   ESCROW, ESCROW_FROM_BLOCK, IMD, INTAKE, JOB_ACTION, intakeAbi, INTAKE_DEPLOY_BLOCK, publicClient,
   clientOrderId, LEAGUES, jobBody, nativeJobBody,
   submitNativePayment, reopenNativePayment, quoteNativePayment, validateNativeBody, nativeOrdersOf, nativeAttemptsOf,
-  saveNativeJob, TransactionReceiptNotFoundError, TransactionNotFoundError,
+  saveNativeJob, startNativeAttempt, TransactionReceiptNotFoundError, TransactionNotFoundError,
 } = source;
 
 const payer = getAddress("0x" + "ab".repeat(20));
@@ -66,7 +66,7 @@ const game = {
 const body = nativeJobBody([game], QUESTION);
 const legacy = jobBody([game], QUESTION);
 
-let state, writes, reads, simulations;
+let state, writes, reads, simulations, estimates;
 beforeEach(() => {
   const storage = new Map();
   globalThis.localStorage = {
@@ -81,7 +81,7 @@ beforeEach(() => {
     account: payer, chain: 1, approvalStatus: "success", nonce: 9,
     receipts: new Map(), logs: [], escrowLogs: [], head: BLOCK,
   };
-  writes = []; reads = []; simulations = [];
+  writes = []; reads = []; simulations = []; estimates = [];
 
   Object.assign(publicClient, {
     readContract: async (call) => {
@@ -105,8 +105,26 @@ beforeEach(() => {
     getChainId: async () => 1,
     getBlockNumber: async () => state.head,
     getGasPrice: async () => 20_000_000_000n,
+    estimateFeesPerGas: async () => {
+      if (state.legacyFees) throw new Error("EIP-1559 fees unavailable");
+      return { maxFeePerGas: 40_000_000_000n };
+    },
+    estimateContractGas: async (call) => {
+      estimates.push(call);
+      if (state.estimateError) throw new Error("Gas estimation unavailable");
+      if (call.functionName === "approve") return 50_000n;
+      assert.equal(call.functionName, "request");
+      assert.ok(state.allowance >= state.price);
+      return 200_001n;
+    },
     getBalance: async () => state.eth,
-    getTransactionCount: async ({ blockNumber }) => state.replacement && blockNumber >= state.head ? state.nonce + 1 : state.nonce,
+    getTransactionCount: async ({ blockNumber, blockTag }) => {
+      if (blockTag === "pending") {
+        if (state.pendingError) throw new Error("Pending nonce unavailable");
+        return state.pendingNonce ?? state.nonce;
+      }
+      return state.replacement && blockNumber >= state.head ? state.nonce + 1 : state.nonce;
+    },
     getBlock: async () => ({ timestamp: 1_800_000_000n, transactions: state.replacement ? [state.replacement] : [] }),
     getTransaction: async ({ hash }) => { throw new TransactionNotFoundError({ hash }); },
     getTransactionReceipt: async ({ hash }) => {
@@ -152,7 +170,10 @@ function payment(overrides = {}) {
           if (state.rejectApproval) throw Object.assign(new Error("Approval rejected"), { code: 4001 });
           return APPROVAL;
         }
-        if (state.walletError) throw state.walletError;
+        if (state.walletError) {
+          state.onWalletError?.();
+          throw state.walletError;
+        }
         await state.beforeRequestHash?.();
         return state.hash ?? TX;
       },
@@ -359,7 +380,7 @@ test("a mined cancellation or revert permits a new consent while preserving earl
   assert.deepEqual(names(), ["request", "request"]);
 });
 
-test("same-wallet simultaneous sends are locked and the hashless journal guards an unknown wallet error", async () => {
+test("same-wallet simultaneous sends are locked and a nonce advance guards an unknown wallet error", async () => {
   state.allowance = PRICE;
   let entered, release;
   const entering = new Promise((resolve) => { entered = resolve; });
@@ -376,11 +397,67 @@ test("same-wallet simultaneous sends are locked and the hashless journal guards 
   const different = payment({
     slipId: otherLegacy.slipId, legacyId: otherLegacy.legacyId, body: nativeJobBody([game], differentQuestion),
   });
-  state.beforeRequestHash = undefined;
   state.walletError = new Error("Network disconnected during broadcast");
+  state.beforeRequestHash = undefined;
+  state.onWalletError = () => { state.pendingNonce = state.nonce + 1; };
   await assert.rejects(submitNativePayment(different), /Network disconnected/);
   await assert.rejects(submitNativePayment(different), /still needs confirmation/);
   assert.deepEqual(names(), ["request", "request"]);
+});
+
+test("an unchanged nonce clears a hashless wallet error and allows retry", async () => {
+  state.allowance = PRICE;
+  state.pendingNonce = state.nonce + 1; // An unrelated transaction was already pending.
+  state.walletError = new Error("Insufficient funds during request");
+  await assert.rejects(submitNativePayment(payment()), /Insufficient funds/);
+  assert.deepEqual(nativeAttemptsOf(payer, legacy.slipId), []);
+  state.walletError = undefined;
+  assert.deepEqual(await submitNativePayment(payment()), { kind: "submitted", txHash: TX });
+});
+
+test("an older hashless attempt with no nonce advance is retryable after checking the ledger", async () => {
+  state.allowance = PRICE;
+  startNativeAttempt({ payer, slipId: legacy.slipId, amount: PRICE.toString(), body, createdAt: Date.now() }, BLOCK);
+  state.head += 1n;
+  state.pendingError = true;
+  await assert.rejects(submitNativePayment(payment()), /Pending nonce unavailable/);
+  assert.deepEqual(names(), []);
+  state.pendingError = false;
+  assert.deepEqual(await submitNativePayment(payment()), { kind: "submitted", txHash: TX });
+});
+
+test("the quote estimates the actual funded request and rounds up the gas margin at the wallet fee cap", async () => {
+  state.allowance = PRICE;
+  const quote = await quoteNativePayment(payer, body);
+  assert.equal(quote.gas, 240_002n * 40_000_000_000n);
+  await submitNativePayment(payment());
+  assert.deepEqual(estimates[0], writes[0]);
+  assert.ok(estimates.every((call) => call.functionName === "request"));
+});
+
+test("a 14-game approval requires enough ETH for both transactions before a prompt", async () => {
+  const games = Array.from({ length: 14 }, (_, i) => ({
+    ...game, key: `basketball/nba/${401 + i}`, espnId: String(401 + i),
+  }));
+  const longBody = nativeJobBody(games, QUESTION);
+  const selection = jobBody(games, QUESTION);
+  const bytes = validateNativeBody(longBody);
+  state.eth = (155_000n + 25n * BigInt(bytes)) * 20_000_000_000n;
+  await assert.rejects(submitNativePayment(payment({
+    body: longBody, slipId: selection.slipId, legacyId: selection.legacyId,
+  })), /insufficient ETH/);
+  assert.deepEqual(names(), []);
+  assert.deepEqual(estimates.map((call) => call.functionName), ["approve"]);
+  assert.deepEqual(estimates[0].args, [INTAKE, PRICE]);
+  const { gas } = await quoteNativePayment(payer, longBody);
+  assert.equal(gas, (50_000n + 30_000n + 40n * BigInt(bytes)) * 6n / 5n * 40_000_000_000n);
+});
+
+test("unavailable estimators use measured gas floors and legacy gas pricing", async () => {
+  state.estimateError = true;
+  state.legacyFees = true;
+  assert.equal((await quoteNativePayment(payer, body)).gas,
+    (55_000n + 30_000n + 40n * BigInt(validateNativeBody(body))) * 6n / 5n * 20_000_000_000n);
 });
 
 test("explicit request rejection releases the presend journal for another consent", async () => {

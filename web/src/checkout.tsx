@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatEther } from "viem";
-import { CHAIN_ID, errText, short } from "./config";
+import { CHAIN_ID, errText, publicClient, short } from "./config";
 import { liveSlip, recheckForPayment, SCHEDULE_TTL, useSlip } from "./games";
 import { getLang, useT } from "./i18n";
-import { nativeJobBody } from "./native/body";
+import { NativeBodyLimitError, nativeJobBody } from "./native/body";
 import { nativeOrdersOf, type NativeOrder } from "./native/orders";
 import { quoteNativePayment, reopenNativePayment, submitNativePayment, validateNativeBody } from "./native/payment";
 import { NATIVE_RESEARCH_OPEN } from "./native/policy";
@@ -14,6 +14,10 @@ import { useDialog, useWallet } from "./wallet";
 
 type Props = { onClose: () => void; onSubmitted: (txHash: string) => void };
 type Quote = Awaited<ReturnType<typeof quoteNativePayment>>;
+/** A customer error: a catalogue key and the values its placeholders take. */
+type Problem = { key: string; values?: Record<string, number> };
+const problemOf = (error: unknown): Problem =>
+  error instanceof NativeBodyLimitError ? { key: error.template, values: error.values } : { key: errText(error) };
 
 export function NativeCheckout({ onClose, onSubmitted }: Props) {
   const t = useT();
@@ -30,6 +34,8 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
   const [quoteVersion, reloadQuote] = useState(0);
   const [saved, setSaved] = useState<NativeOrder[]>([]);
   const [storageError, setStorageError] = useState("");
+  // Saved orders for this selection whose request transaction is known to have reverted (the payment code retries those).
+  const [reverted, setReverted] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
   const mounted = useRef(false);
@@ -46,9 +52,9 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
       if (selectionIdOfBody(body) !== legacy.slipId) {
         throw new Error("The research request does not match the selected events and question.");
       }
-      return { body, slipId: legacy.slipId, legacyId: legacy.legacyId, feedback, error: "" };
+      return { body, slipId: legacy.slipId, legacyId: legacy.legacyId, feedback, error: null as Problem | null };
     } catch (error) {
-      return { body: "", slipId: null, legacyId: null, feedback: "", error: errText(error) };
+      return { body: "", slipId: null, legacyId: null, feedback: "", error: problemOf(error) };
     }
   }, [games, question, lang]);
 
@@ -94,11 +100,28 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
     return () => removeEventListener("keydown", escape);
   }, [onClose]);
 
+  // An earlier order for this exact selection is still open unless its request is known to have reverted.
+  const sameSelection = saved.filter((order) => !!selection?.slipId && order.slipId === selection.slipId);
+  const sameKey = sameSelection.map((order) => order.txHash).join(",");
+  useEffect(() => {
+    let active = true;
+    setReverted(new Set());
+    const hashes = sameKey ? sameKey.split(",") as `0x${string}`[] : [];
+    Promise.all(hashes.map((hash) => publicClient.getTransactionReceipt({ hash }).then(
+      (receipt) => receipt.status === "reverted" && receipt.from.toLowerCase() === address?.toLowerCase() ? hash : null,
+      () => null,
+    ))).then((found) => {
+      if (active) setReverted(new Set(found.filter((hash): hash is `0x${string}` => !!hash)));
+    });
+    return () => { active = false; };
+  }, [sameKey, address]);
+  const unresolved = sameSelection.find((order) => !reverted.has(order.txHash));
+
   const eligible = !!selection?.slipId && liveSlip(games).length === games.length;
   const shortImd = !!quote && (balance ?? quote.balance) < quote.amount;
   const shortGas = !!quote && (ethBalance ?? quote.eth) < quote.gas;
   const canPay = NATIVE_RESEARCH_OPEN && !!address && !!client && chainId === CHAIN_ID && adult &&
-    eligible && !!quote && quote.amount > 0n && !shortImd && !shortGas && !storageError && !historical;
+    eligible && !!quote && quote.amount > 0n && !shortImd && !shortGas && !storageError && !historical && !unresolved;
 
   async function openEarlier(order: NativeOrder) {
     if (sending.current || order.payer.toLowerCase() !== address?.toLowerCase()) return;
@@ -168,6 +191,8 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
       sending.current = false;
       setBusy(false);
       refresh();
+      // A wallet error or an approval changes what the quote said (for example the allowance); read it again.
+      if (mounted.current) reloadQuote((v) => v + 1);
       try { setSaved(nativeOrdersOf(current.current.address ?? "")); }
       catch (error) { setStorageError(errText(error)); }
     }
@@ -197,7 +222,8 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
           {t("An earlier order exists for this selection.")} <a href={historical} onClick={onClose}>{t("Open earlier order")}</a>
         </p>}
         {message && <p className="note" role="status">{t(message)}</p>}
-        {(storageError || selection?.error) && <p className="note err" role="alert">{t(storageError || selection?.error || "")}</p>}
+        {storageError ? <p className="note err" role="alert">{t(storageError)}</p>
+          : selection?.error && <p className="note err" role="alert">{t(selection.error.key, selection.error.values)}</p>}
         {!NATIVE_RESEARCH_OPEN ? <p className="note" role="status">{t("New research purchases are paused.")}</p>
           : !address ? <button className="btn primary block" onClick={() => openSheet(true)}>{t("Connect a wallet to pay")}</button>
           : chainId !== CHAIN_ID ? <button className="btn primary block" onClick={switchChain}>{t("Switch to Ethereum")}</button>
@@ -210,12 +236,18 @@ export function NativeCheckout({ onClose, onSubmitted }: Props) {
             </p>}
             {shortImd && <p className="note err">{t("Your wallet has insufficient IMD.")} <a href="#/swap" onClick={onClose}>{t("Buy IMD")}</a></p>}
             {shortGas && <p className="note err">{t("Your wallet has insufficient ETH for estimated gas.")}</p>}
+            {eligible && !historical && unresolved && <p role="status">
+              {t("An earlier order exists for this selection.")}
+              {" "}<button className="btn primary small" disabled={busy} onClick={() => openEarlier(unresolved)}>
+                {t("Open request {x}", { x: short(unresolved.txHash) })}
+              </button>
+            </p>}
             {eligible && !historical && <>
               <label className="check">
                 <input type="checkbox" checked={adult} disabled={busy} onChange={(event) => setAdult(event.target.checked)} />
                 {" "}{t("I am of legal age where I live and understand the report is analysis, not a guarantee.")}
               </label>
-              {quote && quote.amount > 0n && quote.allowance < quote.amount && <p className="fine">{t("Your wallet will first ask you to approve the quoted IMD amount.")}</p>}
+              {!unresolved && quote && quote.amount > 0n && quote.allowance < quote.amount && <p className="fine">{t("Your wallet will first ask you to approve the quoted IMD amount.")}</p>}
               <button className="btn primary block" disabled={!canPay || busy} onClick={pay}>
                 {busy ? t("Checking Ethereum and waiting for your wallet…")
                   : quote && quote.amount > 0n ? t("Pay {p} IMD and start research", { p: formatEther(quote.amount) }) : t("Pay in IMD")}

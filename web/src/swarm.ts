@@ -186,25 +186,40 @@ export function enrichFromSections(md: string, games: ReportGame[]): ReportGame[
     };
   });
 }
-/** Fills espnId, league and start from the paid job body for predictions that name the event only by its label. */
+/** Fills missing event metadata from the paid job body, matching an ESPN id first and a label only when no id was given. */
 export function attachEvents<G extends ReportGame>(games: G[], events: { label: string; league?: string; espnId?: string; start: string }[]): G[] {
   const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   return games.map((g) => {
-    if (g.espnId || !g.label) return g;
-    const parts = norm(g.label).split(/ (?:vs|v|at) /);
-    const e = events.find((x) => parts.length === 2 && parts.every((p) => norm(x.label).includes(p)));
-    return e ? { ...g, espnId: e.espnId, league: g.league ?? e.league, start: g.start ?? e.start } : g;
+    const e = g.espnId ? events.find((x) => x.espnId === g.espnId) : events.find((x) => {
+      if (!g.label) return false;
+      const parts = norm(g.label).split(/ (?:vs|v|at) /);
+      return parts.length === 2 && parts.every((p) => norm(x.label).includes(p));
+    });
+    return e ? { ...g, espnId: g.espnId ?? e.espnId, league: g.league ?? e.league, start: g.start ?? e.start } : g;
   });
 }
 /** A v3 bundle flattened to the games the existing views read; the bundle itself is kept whole for export. */
-const legacyFromV3 = (b: Bundle): Report => ({ v3: b, generatedAt: b.reports[0]?.createdAt, agents: { count: undefined, roles: [...new Set(b.reports.flatMap((r) => r.agents.filter((a) => a.participated).map((a) => a.role)))] },
+const legacyFromV3 = (b: Bundle): Report => ({ v3: b, generatedAt: b.reports[0]?.createdAt, agents: { count: b.reports.reduce((n, r) => n + r.agents.filter((a) => a.participated).length, 0), roles: [...new Set(b.reports.flatMap((r) => r.agents.filter((a) => a.participated).map((a) => a.role)))] },
   games: b.reports.map((r) => {
     const w = r.markets.find((m) => ["moneyline", "1x2", "winner"].includes(m.kind)) ?? r.markets[0];
     const top = w?.outcomes.find((x) => x.id === w.mostLikely);
     const pickM = r.markets.find((m) => m.verdict === "pick" && m.bestValue);
     const pick = pickM?.outcomes.find((x) => x.id === pickM.bestValue);
-    return { espnId: r.event.id.split(":").pop(), league: r.event.sport, label: r.event.name, start: r.event.start, verdict: pickM ? "pick" : "no-pick", likelyWinner: top?.label,
-      probability: pick ? pick.p : top?.p, pick: pickM && pick ? { market: pickM.label, selection: pick.label, side: null } : null, risks: w?.risks } as ReportGame;
+    const argumentsOf = (key: "supporting" | "opposing" | "risks") => r.markets.flatMap((m) => m[key]);
+    const markets: MarketCall[] = r.markets.flatMap((m) => m.outcomes.map((o) => ({
+      market: m.label, ...(m.kind === "winner" ? { type: "moneyline" as MarketType } : ["moneyline", "1x2", "spread", "total", "team-total", "btts", "method", "round", "distance", "player"].includes(m.kind) ? { type: m.kind as MarketType } : {}),
+      selection: o.label, ...(m.line !== undefined ? { line: m.line } : {}), probability: o.p,
+      ...(o.price ? { odds: o.price.decimal, sportsbook: o.price.book, observedAt: o.price.observedAt, bookmakerProbability: o.breakEven ?? 1 / o.price.decimal } : {}),
+      ...(o.ev !== undefined ? { value: o.ev } : {}), confidence: m.confidence, dataQuality: m.evidenceQuality,
+      recommended: m.verdict === "pick" && o.id === m.bestValue,
+    })));
+    return { espnId: r.event.id.split(":").pop(), league: r.event.sport, label: r.event.name, start: r.event.start,
+      verdict: pickM && pick ? "pick" : w?.verdict ?? "no-pick", likelyWinner: top?.label, winnerProbability: top?.p,
+      probability: pick?.p ?? top?.p, pick: pickM && pick ? { market: pickM.label, selection: pick.label, side: null } : null,
+      bookmakerProbability: pick?.breakEven, edge: pick?.edge, confidence: (pickM ?? w)?.confidence, dataQuality: (pickM ?? w)?.evidenceQuality,
+      supporting: argumentsOf("supporting"), opposing: argumentsOf("opposing"), risks: argumentsOf("risks"), markets,
+      sources: r.sources.map((s) => ({ url: s.url, title: s.kind, accessedAt: s.fetchedAt })),
+    } as ReportGame;
   }) });
 const asReport = (v: unknown): Report | undefined => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
@@ -579,7 +594,7 @@ const scoreOf = (x: EspnCompetitor) => (typeof x.score === "object" ? x.score?.d
 /** Settles a winner (moneyline) pick from ESPN's final result. Other markets are listed as needing manual settlement, never guessed. */
 export async function settle(g: ReportGame, path?: string, start?: string): Promise<{ result: Settlement; final?: string }> {
   const lg = path ? LEAGUES.find((l) => l.path === path) : g.league ? leagueByName(g.league) : undefined;
-  if (!g.pick || g.verdict === "no-pick" || !g.pick.selection) return { result: "void" };
+  if (!g.pick || g.verdict === "no-pick" || !g.pick.selection) return { result: "pending" };
   if (!lg || !g.espnId) return { result: "manual" };
   const c = await competitionOf(lg.path, g.espnId, lg.teams, start ?? g.start);
   if (!c) return { result: "pending" };
@@ -836,10 +851,19 @@ export async function fetchNativeReport(input: { requestId: string; jobId: strin
   const jsonBody = bodies["report.json"];
   if (jsonBody === undefined) {
     complete = false;
-    issues.push("missing structured output: no verified report.json (historical Markdown-only delivery is shown as text only)");
     // Predictions recovered from the hashed Markdown keep their provenance; no report.json is made up.
     const e = text !== undefined ? embedded(text) ?? fromSummaryTable(text) : undefined;
     if (e) { f.json = e; f.jsonOk = true; f.jsonSource = "embedded"; }
+    const jsonArtifact = artifacts.find((a) => a.name === "report.json");
+    const listed = files.some((x) => [x.path, x.name].some((name) => typeof name === "string" && lowerBase(name) === "report.json"));
+    const why = jsonArtifact?.err === "SHA-256 mismatch" ? "report.json failed SHA-256 verification"
+      : jsonArtifact?.err?.startsWith("length ") ? "report.json failed length verification"
+      : jsonArtifact ? `report.json could not be verified (${jsonArtifact.err ?? "unavailable"})`
+      : listed ? "report.json could not be matched to a declared output in the snapshot"
+      : "report.json was not listed in the confirmed snapshot";
+    const available = e ? "Predictions were recovered from verified report.md."
+      : text !== undefined ? "Only verified report.md text is available." : "No verified report text is available.";
+    issues.push(`missing structured output: ${why}. ${available}`);
     return { f, complete, issues };
   }
   let parsed: unknown;

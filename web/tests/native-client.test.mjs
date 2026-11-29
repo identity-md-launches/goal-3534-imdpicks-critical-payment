@@ -2,7 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
+import {
+  encodeFunctionData, formatTransaction, formatTransactionReceipt, stringToHex, TransactionReceiptNotFoundError, zeroAddress,
+} from "viem";
 import {
   BODY, DONE, DONE_BLOCK, DONE_TIME, hash, JOB, OTHER, PAYER, REQUEST, REQUEST_BLOCK, RESULT, scenario, TREASURY, TX, URI,
 } from "./fixtures/native-client/scenario.mjs";
@@ -261,4 +265,167 @@ test("the snapshot has a deadline even if the RPC does not settle", async (t) =>
   assert.equal(s.phase, "pending");
   assert.equal(s.reason, "read-timeout");
   assert.deepEqual(calls, []);
+});
+
+// ---- Tracking repairs (native-repair/tracking). Each test below failed before the repair.
+
+test("a paid, admitted order keeps its job id while the completion is under three blocks", async (t) => {
+  const { f, calls } = setUp(t);
+  f.head = DONE_BLOCK + 2n;
+  const s = await readNative(TX);
+  assert.deepEqual(s, {
+    txHash: TX, phase: "pending", paid: true, payer: PAYER, requestId: REQUEST, body: BODY, jobId: JOB,
+    reason: "awaiting-confirmations", retryAfterMs: 5_000,
+  });
+  assert.deepEqual(calls, [intakePath]);
+});
+
+test("a paid, admitted order keeps its job id while the job and its completion are still unread", async (t) => {
+  const { f, responses } = setUp(t);
+  delete f.receipts[DONE];
+  const noReceipt = await readNative(TX);
+  assert.equal(noReceipt.phase, "pending");
+  assert.equal(noReceipt.reason, "awaiting-receipt");
+  assert.equal(noReceipt.paid, true);
+  assert.equal(noReceipt.jobId, JOB);
+  assert.equal(noReceipt.completion, undefined);
+
+  f.entry.completion = null;
+  f.entry.state = "admitted";
+  responses.set(jobPath, () => new Response(null, { status: 404 }));
+  const indexing = await readNative(TX);
+  assert.equal(indexing.reason, "awaiting-index");
+  assert.equal(indexing.paid, true);
+  assert.equal(indexing.jobId, JOB);
+});
+
+test("an admitted job id is not shown before the order is paid", async (t) => {
+  const { f } = setUp(t);
+  f.entry.order.status = "unpaid";
+  f.head = DONE_BLOCK + 2n;
+  const s = await readNative(TX);
+  assert.equal(s.paid, false);
+  assert.equal(s.jobId, undefined);
+});
+
+for (const [name, change] of Object.entries({
+  "job id": (f) => { f.job.id = "substitute"; },
+  "job payer": (f) => { f.job.paidBy = OTHER; },
+  "result job id": (f) => { f.result.jobId = "substitute"; },
+})) {
+  test(`a job whose ${name} disagrees stays a mismatch with no job id`, async (t) => {
+    const { f } = setUp(t);
+    change(f);
+    const s = await readNative(TX);
+    assert.equal(s.phase, "pending");
+    assert.equal(s.reason, "job-identity-mismatch");
+    assert.equal(s.jobId, undefined);
+    assert.equal(s.completion, undefined);
+  });
+}
+
+function refusedAfterAdmission(f) {
+  f.entry.state = "refused";
+  f.entry.completion.status = 1;
+  f.receipts[DONE].logs = [f.completed({ status: 1 })];
+  f.job.state = f.result.state = "refused";
+  f.result.complete = false;
+}
+
+test("a confirmed refusal after admission returns refused with the job id", async (t) => {
+  const { f, calls } = setUp(t);
+  refusedAfterAdmission(f);
+  assert.deepEqual(await readNative(TX), {
+    txHash: TX, phase: "refused", paid: true, payer: PAYER, requestId: REQUEST, body: BODY, jobId: JOB,
+    reason: "request-refused",
+  });
+  assert.deepEqual(calls, [intakePath, jobPath, jobPath + "/result"]);
+});
+
+for (const [name, change] of Object.entries({
+  "the job still running": (f) => { f.job.state = f.result.state = "executing"; },
+  "the job failed": (f) => { f.job.state = f.result.state = "failed"; },
+  "the result state missing": (f) => { delete f.result.state; },
+  "no confirmed completion": (f) => { f.entry.completion = null; },
+  "a failed completion": (f) => { f.entry.completion.status = 2; f.receipts[DONE].logs = [f.completed({ status: 2 })]; },
+  "the entry still admitted": (f) => { f.entry.state = "admitted"; },
+})) {
+  test(`a refusal after admission with ${name} stays pending`, async (t) => {
+    const { f } = setUp(t);
+    refusedAfterAdmission(f);
+    change(f);
+    const s = await readNative(TX);
+    assert.equal(s.phase, "pending");
+    assert.equal(s.paid, true);
+    assert.equal(s.completion, undefined);
+    assert.ok(s.retryAfterMs > 0);
+  });
+}
+
+const unrelated = JSON.parse(readFileSync(new URL("./fixtures/native-client/unrelated-revert.json", import.meta.url), "utf8"));
+
+test("a real unrelated reverted transaction is not a failed order", async (t) => {
+  const { f, calls } = setUp(t);
+  const receipt = formatTransactionReceipt(unrelated.receipt);
+  const tx = formatTransaction(unrelated.transaction);
+  const hashOf = receipt.transactionHash;
+  assert.equal(hashOf, "0x4a94111a874a4b82f8aae04b4ceede15566d28ce167eea6eaec918397f8d039c");
+  assert.equal(receipt.status, "reverted");
+  f.receipts[hashOf] = receipt;
+  f.tx = tx;
+  f.blocks[receipt.blockNumber] = { number: BigInt(unrelated.block.number), hash: unrelated.block.hash, timestamp: BigInt(unrelated.block.timestamp) };
+  f.head = receipt.blockNumber + 3n;
+  assert.deepEqual(await readNative(hashOf), { txHash: hashOf, phase: "pending", paid: false, reason: "not-an-intake-request", retryAfterMs: 5_000 });
+  assert.deepEqual(calls, []);
+});
+
+for (const [name, change] of Object.entries({
+  "another action": (f, args) => { args[0] = hash(8); },
+  "another token": (f, args) => { args[3] = OTHER; },
+  "unparseable calldata": (f) => { f.tx.input = "0x1234"; },
+  "another target": (f) => { f.tx.to = f.receipts[TX].to = OTHER; },
+})) {
+  test(`a reverted transaction with ${name} is not a failed order`, async (t) => {
+    const { f, calls } = setUp(t);
+    const args = [config.JOB_ACTION, stringToHex(BODY), { target: zeroAddress, selector: "0x00000000" }, config.IMD, 1n];
+    change(f, args);
+    if (f.tx.input !== "0x1234") f.tx.input = encodeFunctionData({ abi: config.intakeAbi, functionName: "request", args });
+    Object.assign(f.receipts[TX], { status: "reverted", logs: [] });
+    const s = await readNative(TX);
+    assert.deepEqual(s, { txHash: TX, phase: "pending", paid: false, reason: "not-an-intake-request", retryAfterMs: 5_000 });
+    assert.deepEqual(calls, []);
+  });
+}
+
+test("a successful request through another contract is unsupported, pending and unpaid", async (t) => {
+  const { f, calls } = setUp(t);
+  f.tx.to = f.receipts[TX].to = OTHER;
+  const s = await readNative(TX);
+  assert.deepEqual(s, { txHash: TX, phase: "pending", paid: false, reason: "unsupported-transaction", retryAfterMs: 5_000 });
+  assert.deepEqual(calls, []);
+});
+
+test("a successful transaction that never touched the Intake is not an order", async (t) => {
+  const { f, calls } = setUp(t);
+  f.tx.to = f.receipts[TX].to = OTHER;
+  f.receipts[TX].logs = [f.receipts[TX].logs[0]];
+  const s = await readNative(TX);
+  assert.equal(s.reason, "not-an-intake-request");
+  assert.equal(s.paid, false);
+  assert.deepEqual(calls, []);
+});
+
+test("a transaction with no receipt yet is awaiting-receipt; a failed RPC read stays read-unavailable", async (t) => {
+  setUp(t);
+  publicClient.getTransactionReceipt.mock.mockImplementation(async ({ hash }) => {
+    throw new TransactionReceiptNotFoundError({ hash });
+  });
+  const waiting = await readNative(TX);
+  assert.deepEqual(waiting, { txHash: TX, phase: "pending", paid: false, reason: "awaiting-receipt", retryAfterMs: 5_000 });
+  publicClient.getTransactionReceipt.mock.mockImplementation(async () => null);
+  assert.equal((await readNative(TX)).reason, "awaiting-receipt");
+  publicClient.getTransactionReceipt.mock.mockImplementation(async () => { throw new Error("upstream 502"); });
+  const broken = await readNative(TX);
+  assert.equal(broken.reason, "read-unavailable");
+  assert.equal(broken.paid, false);
 });

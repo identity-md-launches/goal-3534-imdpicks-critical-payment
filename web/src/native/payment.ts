@@ -59,16 +59,32 @@ const readAllowance = (pc: Reader, payer: Address) =>
 const readBalance = (pc: Reader, payer: Address) =>
   pc.readContract({ address: IMD, abi: erc20Abi, functionName: "balanceOf", args: [payer] });
 
-// Request estimate includes calldata and the Requested log. Wallets calculate their own gas for signing.
-const gasUnits = (bytes: number, needsApproval: boolean) =>
-  100_000n + BigInt(bytes) * 25n + (needsApproval ? 55_000n : 0n);
+const approvalCall = (payer: Address, amount: bigint) => ({
+  chain: CHAIN, account: payer, address: IMD, abi: erc20Abi, functionName: "approve", args: [INTAKE, amount],
+} as const);
+const requestCall = (payer: Address, body: string, amount: bigint) => ({
+  chain: CHAIN, account: payer, address: INTAKE, abi: intakeAbi, functionName: "request",
+  args: [JOB_ACTION, stringToHex(body), NO_CALLBACK, IMD, amount],
+} as const);
+
+async function feeCap(pc: Reader) {
+  const fees = await pc.estimateFeesPerGas().catch(() => undefined);
+  return fees?.maxFeePerGas ?? pc.getGasPrice();
+}
 
 export async function quoteNativePayment(payer: Address, body: string, pc = publicClient) {
   const bytes = validateNativeBody(body);
-  const [amount, allowance, gasPrice, balance, eth] = await Promise.all([
-    readPrice(pc), readAllowance(pc, payer), pc.getGasPrice(), readBalance(pc, payer), pc.getBalance({ address: payer }),
+  const [amount, allowance, fee, balance, eth] = await Promise.all([
+    readPrice(pc), readAllowance(pc, payer), feeCap(pc), readBalance(pc, payer), pc.getBalance({ address: payer }),
   ]);
-  return { amount, allowance, balance, eth, gas: gasUnits(bytes, allowance < amount) * gasPrice };
+  // These fallbacks cover the measured approval and Intake requests when estimation is unavailable.
+  const requestFallback = 30_000n + BigInt(bytes) * 40n;
+  const needsApproval = amount > allowance;
+  const units = needsApproval
+    ? await pc.estimateContractGas(approvalCall(payer, amount)).catch(() => 55_000n) + requestFallback
+    : await pc.estimateContractGas(requestCall(payer, body, amount)).catch(() => requestFallback);
+  const gas = ((units * 6n + 4n) / 5n) * fee;
+  return { amount, allowance, balance, eth, gas };
 }
 
 async function checkWallet(p: Payment) {
@@ -114,7 +130,13 @@ async function minedAtNonce(pc: Reader, attempt: NativeAttempt, nonce: number) {
 
 async function reconcile(pc: Reader, attempt: NativeAttempt) {
   const hash = attempt.txHash;
-  if (!hash) return "unknown";
+  if (!hash) {
+    const [fromNonce, pendingNonce] = await Promise.all([
+      pc.getTransactionCount({ address: attempt.payer, blockNumber: BigInt(attempt.fromBlock) }),
+      pc.getTransactionCount({ address: attempt.payer, blockTag: "pending" }),
+    ]);
+    return fromNonce === pendingNonce ? "retry" : "unknown";
+  }
   const original = await receiptOf(pc, hash);
   if (original) return original.status === "reverted" && same(original.from, attempt.payer) ? "retry" : "reopen";
   const nonce = attempt.nonce ?? await nonceOf(hash);
@@ -228,6 +250,7 @@ export async function submitNativePayment(p: Payment, pc = publicClient): Promis
     const existing = await earlierOrder(pc, p);
     if (existing) return existing;
 
+    await p.checkSchedule();
     const quote = await quoteNativePayment(p.payer, p.body, pc);
     p.assertCurrent();
     if (quote.amount !== p.amount) return { kind: "price", amount: quote.amount };
@@ -235,15 +258,13 @@ export async function submitNativePayment(p: Payment, pc = publicClient): Promis
     if (quote.balance < p.amount) throw new Error("Your wallet has insufficient IMD.");
     if (quote.eth < quote.gas) throw new Error("Your wallet has insufficient ETH for estimated gas.");
 
-    await p.checkSchedule();
-    const [beforeApproval, allowance] = await Promise.all([readPrice(pc), readAllowance(pc, p.payer)]);
-    if (beforeApproval !== p.amount) return { kind: "price", amount: beforeApproval };
-    if (allowance < p.amount) {
+    if (quote.allowance < p.amount) {
+      const beforeApproval = await readPrice(pc);
+      p.assertCurrent();
+      if (beforeApproval !== p.amount) return { kind: "price", amount: beforeApproval };
       await checkWallet(p);
       p.assertFresh();
-      const approval = await p.wallet.writeContract({
-        chain: CHAIN, account: p.payer, address: IMD, abi: erc20Abi, functionName: "approve", args: [INTAKE, p.amount],
-      });
+      const approval = await p.wallet.writeContract(approvalCall(p.payer, p.amount));
       let cancelled = false;
       const receipt = await pc.waitForTransactionReceipt({
         hash: approval, timeout: 120_000,
@@ -264,12 +285,13 @@ export async function submitNativePayment(p: Payment, pc = publicClient): Promis
     if (fresh.eth < fresh.gas) {
       throw new Error("Your wallet has insufficient ETH for estimated gas.");
     }
+    const simulation = await pc.simulateContract(requestCall(p.payer, p.body, p.amount))
+      .then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error }));
     const fromBlock = await pc.getBlockNumber({ cacheTime: 0 });
-    const simulation = await pc.simulateContract({
-      chain: CHAIN, account: p.payer, address: INTAKE, abi: intakeAbi, functionName: "request",
-      args: [JOB_ACTION, stringToHex(p.body), NO_CALLBACK, IMD, p.amount],
-    }).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error }));
-    const price = await readPrice(pc);
+    const pendingNonceOf = () => pc.getTransactionCount({ address: p.payer, blockTag: "pending" }).catch(() => undefined);
+    const [price, beforeNonce] = await Promise.all([
+      readPrice(pc), pendingNonceOf(),
+    ]);
     if (price !== p.amount) return { kind: "price", amount: price };
     if (!simulation.ok) throw simulation.error;
     await checkWallet(p);
@@ -281,7 +303,9 @@ export async function submitNativePayment(p: Payment, pc = publicClient): Promis
     try {
       hash = await p.wallet.writeContract(simulation.value.request);
     } catch (error) {
-      if (rejected(error)) cancelNativeAttempt(attempt);
+      const declined = rejected(error);
+      const afterNonce = declined || beforeNonce === undefined ? undefined : await pendingNonceOf();
+      if (declined || (afterNonce !== undefined && afterNonce === beforeNonce)) cancelNativeAttempt(attempt);
       throw error;
     }
     updateNativeAttempt(attempt, { txHash: hash });

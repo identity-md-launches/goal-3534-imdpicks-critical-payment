@@ -14,7 +14,8 @@ const dir = mkdtempSync(join(tmpdir(), "imd-native-body-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const built = await build({
   stdin: {
-    contents: `export { nativeJobBody } from "./src/native/body.ts";
+    contents: `export { nativeJobBody, NativeBodyLimitError } from "./src/native/body.ts";
+      export { CHECKOUT_KEYS } from "./src/i18n-ui/checkout.ts";
       export { jobBody, selectionIdOfBody, questionOf, languageLine, REPORT_LANGS } from "./src/orders.ts";
       export { eventsOf, fetchReport } from "./src/swarm.ts";
       export { REPORT_SCHEMA, parseBundle, validateBundle, purchasedEventIds } from "./src/engine/report.ts";
@@ -27,7 +28,7 @@ const built = await build({
 const bundled = join(dir, "body.mjs");
 writeFileSync(bundled, built.outputFiles[0].text);
 const {
-  nativeJobBody, jobBody, selectionIdOfBody, questionOf, languageLine, REPORT_LANGS, eventsOf, fetchReport,
+  nativeJobBody, NativeBodyLimitError, CHECKOUT_KEYS, jobBody, selectionIdOfBody, questionOf, languageLine, REPORT_LANGS, eventsOf, fetchReport,
   REPORT_SCHEMA, parseBundle, validateBundle, purchasedEventIds, BRIEF_VERSION, QUESTION_MAX,
 } = await import(pathToFileURL(bundled).href);
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/native-body/report.json", import.meta.url), "utf8"));
@@ -238,4 +239,31 @@ test("existing report reader accepts the requested v3 JSON fixture without claim
   assert.equal(fetched.json.games[0].espnId, games[0].espnId);
   assert.equal(fetched.json.games[0].pick, null, "an unpriced probability-only report creates no pick");
   assert.equal(fetched.json.agents.count, undefined);
+});
+
+// Checkout translates these two errors with t(template, values): the message contains numbers, so it is never a key.
+const caught = (fn) => { try { fn(); } catch (error) { return error; } assert.fail("expected an error"); };
+test("size-limit errors carry their catalogue template and values; the English message is unchanged", () => {
+  const selected = [noOdds(games[0])];
+  const overhead = parse(selected, "", "x").objective.length - 1;
+  const objective = caught(() => nativeJobBody(selected, "", "a".repeat(8001 - overhead)));
+  assert.ok(objective instanceof NativeBodyLimitError && objective instanceof RangeError);
+  assert.equal(objective.name, "RangeError");
+  assert.equal(objective.message, "Research objective exceeds 8000 characters (8001); shorten the question, feedback or selection details. No events were dropped.");
+  assert.equal(objective.template, "Research objective exceeds {OBJECTIVE_MAX} characters ({objective_length}); shorten the question, feedback or selection details. No events were dropped.");
+  assert.deepEqual(objective.values, { OBJECTIVE_MAX: 8000, objective_length: 8001 });
+
+  const need = 16385 - (Buffer.byteLength(nativeJobBody(selected, "", "a"), "utf8") - 1);
+  const bytes = caught(() => nativeJobBody(selected, "", "界".repeat(Math.floor(need / 3)) + "a".repeat(need % 3)));
+  assert.ok(bytes instanceof NativeBodyLimitError);
+  assert.equal(bytes.message, "Research job body exceeds 16384 UTF-8 bytes (16385); shorten the question, feedback or selection details. No events were dropped.");
+  assert.equal(bytes.template, "Research job body exceeds {BODY_MAX_BYTES} UTF-8 bytes ({bytes}); shorten the question, feedback or selection details. No events were dropped.");
+  assert.deepEqual(bytes.values, { BODY_MAX_BYTES: 16384, bytes: 16385 });
+
+  for (const error of [objective, bytes]) {
+    assert.ok(CHECKOUT_KEYS.includes(error.template), "the template is a checkout catalogue key");
+    assert.ok(!CHECKOUT_KEYS.includes(error.message), "the filled message is not, which is why the template travels with it");
+    const filled = Object.entries(error.values).reduce((text, [k, v]) => text.split(`{${k}}`).join(String(v)), error.template);
+    assert.equal(filled, error.message);
+  }
 });

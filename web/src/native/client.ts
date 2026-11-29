@@ -37,6 +37,14 @@ class PendingRead extends Error {
   }
 }
 
+/** True when the RPC says the transaction has no receipt yet, at any depth of the error's causes. */
+function receiptNotFound(error: unknown) {
+  for (let e = error, depth = 0; e && typeof e === "object" && depth < 8; e = (e as { cause?: unknown }).cause, depth++) {
+    if ((e as { name?: unknown }).name === "TransactionReceiptNotFoundError") return true;
+  }
+  return false;
+}
+
 function retryDelay(header: string | null) {
   if (!header) return 15_000;
   const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
@@ -62,8 +70,16 @@ function receiptLogs(receipt: TransactionReceipt, address: string): Log[] {
 
 async function canonicalReceipt(hash: Hash, signal: AbortSignal) {
   signal.throwIfAborted();
-  const mined = await publicClient.getTransactionReceipt({ hash });
+  let mined: TransactionReceipt | null | undefined;
+  try {
+    mined = await publicClient.getTransactionReceipt({ hash });
+  } catch (error) {
+    if (receiptNotFound(error)) throw new PendingRead("awaiting-receipt");
+    throw error;
+  }
   signal.throwIfAborted();
+  // No receipt yet is not a failed read: the transaction may still be in the mempool.
+  if (!mined) throw new PendingRead("awaiting-receipt");
   if (!sameHex(mined.transactionHash, hash)) throw new PendingRead("receipt-mismatch");
   const [head, block] = await Promise.all([
     publicClient.getBlockNumber({ cacheTime: 0 }),
@@ -85,24 +101,40 @@ function terminalPhase(state: unknown): "refused" | "failed" | "blocked" | undef
   }
 }
 
-async function readPayment(hash: Hash, receipt: TransactionReceipt, signal: AbortSignal) {
-  if (receipt.status !== "success") throw new PendingRead("unknown-receipt-status");
+type IntakeCall = ReturnType<typeof decodeFunctionData<typeof intakeAbi>>;
 
+/** Bind the transaction to its receipt, then require that it was sent to the Intake itself. */
+async function readTransaction(hash: Hash, receipt: TransactionReceipt, signal: AbortSignal) {
   const tx = await publicClient.getTransaction({ hash });
   signal.throwIfAborted();
   if ((tx.chainId != null && tx.chainId !== CHAIN_ID)
     || !sameHex(tx.hash, hash) || !sameHex(tx.blockHash, receipt.blockHash)
     || tx.blockNumber !== receipt.blockNumber || !sameHex(tx.from, receipt.from)
-    || !sameHex(tx.to, INTAKE) || !sameHex(receipt.to, INTAKE) || tx.value !== 0n) {
+    || (tx.to ?? null)?.toLowerCase() !== (receipt.to ?? null)?.toLowerCase()) {
     throw new PendingRead("request-transaction-mismatch");
   }
-
-  let calldata: ReturnType<typeof decodeFunctionData<typeof intakeAbi>>;
+  if (!sameHex(tx.to, INTAKE)) {
+    // A request made through another contract is real but cannot be bound to this payer's
+    // order here. A transaction that never touched the Intake is not an order at all.
+    const touchedIntake = receipt.status === "success" && receipt.logs.some((log) => sameHex(log.address, INTAKE));
+    throw new PendingRead(touchedIntake ? "unsupported-transaction" : "not-an-intake-request");
+  }
+  if (tx.value !== 0n) throw new PendingRead("request-transaction-mismatch");
+  let calldata: IntakeCall | undefined;
   try {
     calldata = decodeFunctionData({ abi: intakeAbi, data: tx.input });
   } catch {
-    throw new PendingRead("invalid-request-calldata");
+    calldata = undefined;
   }
+  return { tx, calldata };
+}
+
+async function readPayment(
+  receipt: TransactionReceipt, tx: Awaited<ReturnType<typeof readTransaction>>["tx"], calldata: IntakeCall | undefined,
+  signal: AbortSignal,
+) {
+  if (receipt.status !== "success") throw new PendingRead("unknown-receipt-status");
+  if (!calldata) throw new PendingRead("invalid-request-calldata");
   if (calldata.functionName !== "request") throw new PendingRead("unexpected-intake-function");
   const [action, bytes, callback, asset, amount] = calldata.args;
   if (!sameHex(action, JOB_ACTION) || !sameHex(asset, IMD) || amount <= 0n) {
@@ -182,10 +214,17 @@ async function track(hash: Hash, snapshot: NativeSnapshot, signal: AbortSignal):
   const [{ receipt }, chainId] = await Promise.all([canonicalReceipt(hash, signal), publicClient.getChainId()]);
   signal.throwIfAborted();
   if (chainId !== CHAIN_ID) throw new PendingRead("chain-mismatch");
-  if (receipt.status === "reverted") return terminal("failed", "request-reverted");
-  if (receipt.status !== "success") throw new PendingRead("unknown-receipt-status");
+  if (receipt.status !== "success" && receipt.status !== "reverted") throw new PendingRead("unknown-receipt-status");
+  const { tx, calldata } = await readTransaction(hash, receipt, signal);
+  if (receipt.status === "reverted") {
+    // Only a reverted call of the Intake's request for this action and token is a failed order.
+    const order = calldata?.functionName === "request"
+      && sameHex(calldata.args[0], JOB_ACTION) && sameHex(calldata.args[3], IMD);
+    if (order) return terminal("failed", "request-reverted");
+    throw new PendingRead("not-an-intake-request");
+  }
 
-  const payment = await readPayment(hash, receipt, signal);
+  const payment = await readPayment(receipt, tx, calldata, signal);
   const { payer, requestId, body } = payment;
   Object.assign(snapshot, { payer, requestId, body });
 
@@ -198,6 +237,15 @@ async function track(hash: Hash, snapshot: NativeSnapshot, signal: AbortSignal):
   if (typeof entry.state !== "string" || !INTAKE_STATES.has(entry.state)) throw new PendingRead("unknown-intake-state");
 
   const entryTerminal = terminalPhase(entry.state);
+  const admission = object(entry.admission);
+  const admitted = object(admission?.result);
+  if (admission?.action !== undefined && admission.action !== ACTION) throw new PendingRead("admission-action-mismatch");
+  const admittedJobId = admitted?.kind === "job" && typeof admitted.jobId === "string"
+    && /^[a-zA-Z0-9_-]{1,128}$/.test(admitted.jobId) ? admitted.jobId : undefined;
+  // A paid order whose admission names a job keeps that job id while anything later is pending,
+  // so the page can follow it. A job read that disagrees removes it again below.
+  if (snapshot.paid && admittedJobId) snapshot.jobId = admittedJobId;
+
   const completion = object(entry.completion);
   // The index supplies the transaction hash. The canonical log supplies the outcome.
   const { confirmed, failure } = completion?.state === "confirmed" ? await readCompletion(completion, payment, signal) : {};
@@ -205,19 +253,22 @@ async function track(hash: Hash, snapshot: NativeSnapshot, signal: AbortSignal):
     throw new PendingRead("intake-completion-disagreement");
   }
 
-  const admission = object(entry.admission);
-  const admitted = object(admission?.result);
-  if (admission?.action !== undefined && admission.action !== ACTION) throw new PendingRead("admission-action-mismatch");
-  if (entryTerminal === "refused" || failure === "refused" || admitted?.kind === "refused") {
-    if (confirmed || admitted?.kind === "job" || entry.state === "completed"
+  const refusal = entryTerminal === "refused" || failure === "refused" || admitted?.kind === "refused";
+  if (refusal) {
+    if (confirmed || entry.state === "completed"
       || (entryTerminal && entryTerminal !== "refused") || failure === "failed") {
       throw new PendingRead("admission-refusal-disagreement");
     }
-    return terminal("refused", "request-refused");
+    if (admitted?.kind !== "job") return terminal("refused", "request-refused");
+    // Refused after admission: only the entry, the canonical Completed log and the job together
+    // say refused. Anything less stays pending.
+    if (entryTerminal !== "refused" || failure !== "refused" || !admittedJobId) {
+      throw new PendingRead("admission-refusal-disagreement");
+    }
   }
 
-  const jobId = admitted?.jobId;
-  if (admitted?.kind !== "job" || typeof jobId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(jobId)) {
+  const jobId = admittedJobId;
+  if (!jobId) {
     const outcome = entryTerminal ?? failure;
     if (outcome) return terminal(outcome, "request-" + outcome);
     throw new PendingRead("awaiting-admission");
@@ -227,14 +278,20 @@ async function track(hash: Hash, snapshot: NativeSnapshot, signal: AbortSignal):
   const [job, result] = await Promise.all([readJson(path, signal), readJson(path + "/result", signal)]);
   signal.throwIfAborted();
   if (job.id !== jobId || result.jobId !== jobId || !sameHex(job.paidBy, payer)) {
+    delete snapshot.jobId;
     throw new PendingRead("job-identity-mismatch");
   }
-  snapshot.jobId = jobId;
   if ((result.state !== undefined && result.state !== job.state)
     || (result.complete === true && job.state !== "completed")) {
     throw new PendingRead("job-result-disagreement");
   }
   const jobTerminal = terminalPhase(job.state);
+  if (refusal) {
+    if (job.state !== "refused" || result.state !== "refused" || result.complete === true) {
+      throw new PendingRead("admission-refusal-disagreement");
+    }
+    return terminal("refused", "request-refused");
+  }
   if (jobTerminal || entryTerminal || failure) {
     if (!jobTerminal || confirmed || entry.state === "completed"
       || (entryTerminal === "blocked" && jobTerminal !== "blocked")

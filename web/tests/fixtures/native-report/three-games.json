@@ -1,0 +1,57 @@
+{
+  "schema": "imd-picks.report/3",
+  "requestId": "0xabababababababababababababababababababababababababababababababab",
+  "reports": [
+    {
+      "schema": "imd-picks.report/3", "reportId": "fixture-401", "modelVersion": "fixture", "createdAt": "2030-03-15T08:00:00Z",
+      "event": { "id": "nba:espn:401", "sport": "nba", "name": "Team 401 at Home 401", "start": "2030-04-01T12:00:00Z", "participants": [{ "id": "team-401", "name": "Team 401" }, { "id": "home-401", "name": "Home 401" }] },
+      "markets": [
+        { "id": "winner-401", "kind": "moneyline", "label": "Winner", "settlement": "official final including overtime", "outcomes": [
+          { "id": "team-401", "label": "Team 401", "p": 0.4, "interval": [0.35, 0.45], "price": { "decimal": 3.15, "book": "Fixture Book", "observedAt": "2030-03-15T07:00:00Z" }, "breakEven": 0.31746031746031744, "ev": 0.26 },
+          { "id": "home-401", "label": "Home 401", "p": 0.6, "interval": [0.55, 0.65], "price": { "decimal": 1.2, "book": "Fixture Book", "observedAt": "2030-03-15T07:00:00Z" }, "breakEven": 0.8333333333333334, "ev": -0.28 }
+        ], "mostLikely": "home-401", "bestValue": "team-401", "confidence": "high", "evidenceQuality": "strong", "verdict": "pick", "supporting": ["Starter availability confirmed"], "opposing": ["Road fatigue"], "risks": ["Late lineup change"] },
+        { "id": "total-401", "kind": "total", "label": "Game total", "line": 220.5, "settlement": "official final including overtime", "outcomes": [
+          { "id": "over-401", "label": "Over 220.5", "p": 0.52, "interval": [0.47, 0.57] },
+          { "id": "under-401", "label": "Under 220.5", "p": 0.48, "interval": [0.43, 0.53] }
+        ], "mostLikely": "over-401", "bestValue": null, "confidence": "low", "evidenceQuality": "moderate", "verdict": "probability-only", "supporting": ["Pace model"], "opposing": ["Rotation uncertainty"], "risks": ["Overtime volatility"] }
+      ],
+      "sources": [
+        { "url": "https://fixture.invalid/401/schedule", "fetchedAt": "2030-03-15T07:01:00Z", "kind": "schedule" },
+        { "url": "https://fixture.invalid/401/injury", "fetchedAt": "2030-03-15T07:02:00Z", "kind": "injury" },
+        { "url": "https://fixture.invalid/401/form", "fetchedAt": "2030-03-15T07:03:00Z", "kind": "form" },
+        { "url": "https://fixture.invalid/401/odds", "fetchedAt": "2030-03-15T07:04:00Z", "kind": "odds" },
+        { "url": "https://fixture.invalid/401/context", "fetchedAt": "2030-03-15T07:05:00Z", "kind": "context" }
+      ], "agents": [{ "role": "researcher", "model": "fixture-a", "participated": true }, { "role": "critic", "model": "fixture-b", "participated": true }, { "role": "observer", "model": "fixture-c", "participated": false }], "timing": "pre-event", "disclaimer": "No guaranteed wins."
+    },
+    {
+      "schema": "imd-picks.report/3", "reportId": "fixture-402", "modelVersion": "fixture", "createdAt": "2030-03-15T08:01:00Z",
+      "event": { "id": "nba:espn:402", "sport": "nba", "name": "Team 402 at Home 402", "start": "2030-04-02T12:00:00Z", "participants": [{ "id": "team-402", "name": "Team 402" }, { "id": "home-402", "name": "Home 402" }] },
+      "markets": [{ "id": "winner-402", "kind": "moneyline", "label": "Winner", "settlement": "official final including overtime", "outcomes": [
+        { "id": "team-402", "label": "Team 402", "p": 0.42, "interval": [0.37, 0.47] },
+        { "id": "home-402", "label": "Home 402", "p": 0.58, "interval": [0.53, 0.63] }
+      ], "mostLikely": "home-402", "bestValue": null, "confidence": "medium", "evidenceQuality": "moderate", "verdict": "no-pick", "supporting": ["Home rest advantage"], "opposing": ["Insufficient price evidence"], "risks": ["Questionable starter"] }],
+      "sources": [
+        { "url": "https://fixture.invalid/402/schedule", "fetchedAt": "2030-03-15T07:01:00Z", "kind": "schedule" },
+        { "url": "https://fixture.invalid/402/injury", "fetchedAt": "2030-03-15T07:02:00Z", "kind": "injury" },
+        { "url": "https://fixture.invalid/402/form", "fetchedAt": "2030-03-15T07:03:00Z", "kind": "form" },
+        { "url": "https://fixture.invalid/402/odds", "fetchedAt": "2030-03-15T07:04:00Z", "kind": "odds" },
+        { "url": "https://fixture.invalid/402/context", "fetchedAt": "2030-03-15T07:05:00Z", "kind": "context" }
+      ], "agents": [{ "role": "researcher", "model": "fixture-d", "participated": true }], "timing": "pre-event", "disclaimer": "No guaranteed wins."
+    },
+    {
+      "schema": "imd-picks.report/3", "reportId": "fixture-403", "modelVersion": "fixture", "createdAt": "2030-03-15T08:02:00Z",
+      "event": { "id": "nba:espn:403", "sport": "nba", "name": "Team 403 at Home 403", "start": "2030-04-03T12:00:00Z", "participants": [{ "id": "team-403", "name": "Team 403" }, { "id": "home-403", "name": "Home 403" }] },
+      "markets": [{ "id": "winner-403", "kind": "moneyline", "label": "Winner", "settlement": "official final including overtime", "outcomes": [
+        { "id": "team-403", "label": "Team 403", "p": 0.55, "interval": [0.5, 0.6] },
+        { "id": "home-403", "label": "Home 403", "p": 0.45, "interval": [0.4, 0.5] }
+      ], "mostLikely": "team-403", "bestValue": null, "confidence": "low", "evidenceQuality": "weak", "verdict": "probability-only", "supporting": ["Recent form"], "opposing": ["No reliable quote"], "risks": ["Small sample"] }],
+      "sources": [
+        { "url": "https://fixture.invalid/403/schedule", "fetchedAt": "2030-03-15T07:01:00Z", "kind": "schedule" },
+        { "url": "https://fixture.invalid/403/injury", "fetchedAt": "2030-03-15T07:02:00Z", "kind": "injury" },
+        { "url": "https://fixture.invalid/403/form", "fetchedAt": "2030-03-15T07:03:00Z", "kind": "form" },
+        { "url": "https://fixture.invalid/403/odds", "fetchedAt": "2030-03-15T07:04:00Z", "kind": "odds" },
+        { "url": "https://fixture.invalid/403/context", "fetchedAt": "2030-03-15T07:05:00Z", "kind": "context" }
+      ], "agents": [{ "role": "statistician", "model": "fixture-e", "participated": true }, { "role": "critic", "model": "fixture-f", "participated": true }], "timing": "pre-event", "disclaimer": "No guaranteed wins."
+    }
+  ]
+}

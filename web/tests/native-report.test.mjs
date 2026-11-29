@@ -13,19 +13,20 @@ import { keccak256 } from "viem";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const out = await build({
-  stdin: { contents: 'export { fetchNativeReport, declaredOutputs, fetchReport } from "./src/swarm.ts";', resolveDir: web, loader: "ts" },
+  stdin: { contents: 'export { fetchNativeReport, declaredOutputs, fetchReport, attachEvents, settle } from "./src/swarm.ts";', resolveDir: web, loader: "ts" },
   bundle: true, format: "esm", platform: "node", write: false, jsx: "automatic", logLevel: "silent",
   loader: { ".woff2": "empty", ".webp": "empty", ".css": "empty", ".svg": "empty", ".jpg": "empty" },
 });
 const file = join(mkdtempSync(join(tmpdir(), "imd-native-")), "bundle.mjs");
 writeFileSync(file, out.outputFiles[0].text);
-const { fetchNativeReport, declaredOutputs } = await import(pathToFileURL(file).href);
+const { fetchNativeReport, declaredOutputs, attachEvents, settle } = await import(pathToFileURL(file).href);
 
 const enc = (s) => new TextEncoder().encode(s);
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const JOB = "3be0bfc6-0c5d-429d-b70e-1a4c89fe2c2a";
 const REQ = "0x" + "ab".repeat(32);
 const DELIVERED = Date.parse("2030-03-15T09:00:00Z");
+const threeGames = JSON.parse(readFileSync(new URL("./fixtures/native-report/three-games.json", import.meta.url), "utf8"));
 const body = (ids, outputs) => JSON.stringify({ skill: "research", objective: ids.map((id, i) => `${i + 1}. [NBA] Team ${id} at Home ${id} | starts 2030-04-01T12:00:00Z | espn basketball/nba ${id}`).join("\n"), ...(outputs ? { outputs } : {}) });
 
 const report = (espn, over = {}) => ({ schema: "imd-picks.report/3", reportId: `r${espn}`, modelVersion: "swarm", createdAt: "2030-03-15T08:00:00Z",
@@ -59,6 +60,63 @@ test("successful v3 bundle: verified, complete, probabilities/uncertainty/citati
   assert.equal(r.f.json.v3.reports[0].sources[0].url, "https://site.api.espn.com/x");
   assert.equal(r.f.json.games[0].likelyWinner, "A");
   assert.ok(r.f.artifacts.every((a) => a.ok === true));
+});
+
+test("three paid events retain every schema-3 market outcome, argument, citation, and participating agent", async () => {
+  const r = await run(delivery({ reports: threeGames.reports }), ["401", "402", "403"]);
+  assert.equal(r.complete, true, r.issues.join("; "));
+  assert.equal(r.f.hashOk, true);
+  assert.equal(r.f.jsonOk, true);
+  assert.equal(r.f.jsonSource, "artifact");
+  assert.equal(r.f.json.games.length, 3);
+  assert.deepEqual(r.f.json.agents, { count: 5, roles: ["researcher", "critic", "statistician"] });
+  const [pick, noPick, probabilityOnly] = r.f.json.games;
+  assert.equal(pick.verdict, "pick");
+  assert.deepEqual(pick.pick, { market: "Winner", selection: "Team 401", side: null });
+  assert.equal(pick.probability, 0.4);
+  assert.equal(pick.likelyWinner, "Home 401");
+  assert.equal(pick.winnerProbability, 0.6);
+  assert.equal(pick.confidence, "high");
+  assert.deepEqual(pick.supporting, ["Starter availability confirmed", "Pace model"]);
+  assert.deepEqual(pick.opposing, ["Road fatigue", "Rotation uncertainty"]);
+  assert.deepEqual(pick.risks, ["Late lineup change", "Overtime volatility"]);
+  assert.equal(pick.markets.length, 4);
+  assert.deepEqual(pick.markets.map((m) => [m.selection, m.probability]), [["Team 401", 0.4], ["Home 401", 0.6], ["Over 220.5", 0.52], ["Under 220.5", 0.48]]);
+  assert.deepEqual(pick.markets[0], { market: "Winner", type: "moneyline", selection: "Team 401", odds: 3.15, sportsbook: "Fixture Book", observedAt: "2030-03-15T07:00:00Z", probability: 0.4, bookmakerProbability: 0.31746031746031744, value: 0.26, confidence: "high", dataQuality: "strong", recommended: true });
+  assert.equal(pick.markets[1].odds, 1.2);
+  assert.equal(pick.markets[1].recommended, false);
+  assert.equal(pick.markets[2].odds, undefined);
+  assert.equal(pick.markets[2].bookmakerProbability, undefined);
+  assert.equal(pick.markets[2].value, undefined);
+  assert.equal(pick.markets[2].line, 220.5);
+  for (const [i, game] of r.f.json.games.entries()) {
+    assert.deepEqual(game.sources, threeGames.reports[i].sources.map((s) => ({ url: s.url, title: s.kind, accessedAt: s.fetchedAt })));
+    assert.equal(game.sources.length, 5);
+  }
+  assert.equal(noPick.verdict, "no-pick"); assert.equal(noPick.pick, null);
+  assert.equal(noPick.probability, 0.58); assert.equal(noPick.winnerProbability, 0.58);
+  assert.deepEqual(noPick.markets.map((m) => m.probability), [0.42, 0.58]);
+  assert.deepEqual(noPick.supporting, ["Home rest advantage"]);
+  assert.deepEqual(noPick.opposing, ["Insufficient price evidence"]);
+  assert.equal(noPick.confidence, "medium");
+  assert.equal(probabilityOnly.verdict, "probability-only"); assert.equal(probabilityOnly.pick, null);
+  assert.equal(probabilityOnly.probability, 0.55); assert.equal(probabilityOnly.winnerProbability, 0.55);
+  assert.deepEqual(probabilityOnly.markets.map((m) => m.probability), [0.55, 0.45]);
+  assert.equal(probabilityOnly.confidence, "low");
+});
+
+test("a no-pick has no settled result while its event is still in the future", async () => {
+  const r = await run(delivery({ reports: threeGames.reports }), ["401", "402", "403"]);
+  assert.deepEqual(await settle(r.f.json.games[1]), { result: "pending" });
+  assert.deepEqual(await settle(r.f.json.games[2]), { result: "pending" });
+});
+
+test("paid event metadata fills missing fields by ESPN id and preserves report values", () => {
+  const paid = [{ label: "Team 401 at Home 401", espnId: "401", league: "NBA", start: "2030-04-01T12:00:00Z" }];
+  assert.deepEqual(attachEvents([{ espnId: "401", label: "Unrelated label" }], paid), [{ espnId: "401", label: "Unrelated label", league: "NBA", start: paid[0].start }]);
+  assert.deepEqual(attachEvents([{ espnId: "401", label: "Unrelated label", league: "Report league", start: "2030-04-01T13:00:00Z" }], paid), [{ espnId: "401", label: "Unrelated label", league: "Report league", start: "2030-04-01T13:00:00Z" }]);
+  assert.deepEqual(attachEvents([{ espnId: "999", label: paid[0].label }], paid), [{ espnId: "999", label: paid[0].label }]);
+  assert.deepEqual(attachEvents([{ label: paid[0].label }], paid), [{ label: paid[0].label, espnId: "401", league: "NBA", start: paid[0].start }]);
 });
 
 test("raw snapshot bytes are hashed: reserialized or changed live metadata does not verify", async () => {
@@ -115,6 +173,24 @@ test("historical Markdown-only delivery is readable but incomplete; no report.js
   assert.ok(r.f.text.includes("Historical report"));
   assert.equal(r.f.json, undefined); assert.equal(r.f.bodies["report.json"], undefined);
   assert.ok(r.issues.some((i) => /missing structured output/.test(i)));
+  assert.ok(r.issues.some((i) => /Only verified report\.md text is available\./.test(i)));
+});
+
+test("verified Markdown recovery is named accurately when JSON is absent or fails SHA-256", async () => {
+  const md = "| Bout | Estimate | Side | EV | Verdict |\n| --- | --- | --- | --- | --- |\n| Alpha vs Beta | 60% / 40% | Alpha 2.1 | +26% | Bet |";
+  const absent = await run(delivery({ md, json: false }));
+  assert.equal(absent.complete, false);
+  assert.equal(absent.f.jsonOk, true);
+  assert.equal(absent.f.json.recoveredFrom, "summary-table");
+  assert.ok(absent.issues.some((i) => /report\.json was not listed.*Predictions were recovered from verified report\.md\./.test(i)), absent.issues.join("; "));
+  assert.ok(absent.issues.every((i) => !/text only/.test(i)));
+
+  const tampered = await run(delivery({ md, tamper: (name, bytes) => name === "report.json" ? enc(new TextDecoder().decode(bytes).replace("0.6", "0.7")) : undefined }));
+  assert.equal(tampered.complete, false);
+  assert.equal(tampered.f.artifacts.find((a) => a.name === "report.json").ok, false);
+  assert.equal(tampered.f.jsonOk, true);
+  assert.equal(tampered.f.json.recoveredFrom, "summary-table");
+  assert.ok(tampered.issues.some((i) => /report\.json failed SHA-256 verification.*Predictions were recovered from verified report\.md\./.test(i)), tampered.issues.join("; "));
 });
 
 test("declared translation is required and media types must match", async () => {

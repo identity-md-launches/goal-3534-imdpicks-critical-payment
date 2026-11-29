@@ -7,7 +7,7 @@ import { anySent, fullyPaid, hasOpenHash, okField, ordersOf, reconcileOrder, sav
 import { Bars, Calibration, Compare, Line } from "./charts";
 import { Markdown } from "./markdown";
 import { toV2, type Event as EventV2, type Market as MarketV2 } from "./predict";
-import { STATUS, rescan, analysisById, attachEvents, bestOf, blockTime, evOf, eventsOf, fetchReport, normGame, parlay, retryMissing, scanAnalyses, scanLegs, setFeedback, settle, winnerMarket, type NormMarket, type Analysis, type Fetched, type LegTx, type ReportGame, type Settlement } from "./swarm";
+import { STATUS, rescan, analysisById, attachEvents, bestOf, blockTime, evOf, eventsOf, objectiveOf, fetchReport, normGame, parlay, retryMissing, scanAnalyses, scanLegs, setFeedback, settle, winnerMarket, type NormMarket, type Analysis, type Fetched, type LegTx, type ReportGame, type Settlement } from "./swarm";
 import { fmt, useAnnounced, useWallet } from "./wallet";
 import { tr, useLang, useT } from "./i18n";
 import { enableNotifications, markSeen, notifyOnce, notifyState } from "./prefs";
@@ -291,6 +291,7 @@ const verifyNote = (f: Fetched) => {
   if (f.hashOk === false) return "Warning: the report does not match its on-chain hash. Its predictions are not verified and are left out of the Track Record.";
   if (f.hashOk === null) return "The Swarm wrote no hash for this report, so it could not be verified. Its predictions are left out of the Track Record.";
   if (f.artifacts) {
+    if (f.jsonOk && f.jsonSource === "embedded") return "Verified: the delivery manifest matches the hash the Swarm wrote on Ethereum, and the predictions were recovered from the verified report.md. No separate predictions file was delivered.";
     if (f.jsonOk) return "Verified: the delivery manifest matches the hash the Swarm wrote on Ethereum, and the predictions below match the hash that manifest declares for their file.";
     if (f.textOk) return "Verified: the delivery manifest matches the hash the Swarm wrote on Ethereum, and the report below matches the SHA-256 that manifest declares for it.";
     return "The delivery manifest matches its on-chain hash, but none of the files it lists could be downloaded and verified. Nothing unverified is shown as the report.";
@@ -301,7 +302,7 @@ const verifyNote = (f: Fetched) => {
 };
 
 /** The language a paid brief asked the report in ("Report language: Japanese (ja)"); English for every earlier brief. */
-export const reportLangOf = (body: string) => /Report language: [^(\n]+\(([a-zA-Z-]+)\)/.exec(body)?.[1] ?? "en";
+export const reportLangOf = (body: string) => /Report language: [^(\n]+\(([a-zA-Z-]+)\)/.exec(objectiveOf(body))?.[1] ?? "en";
 export function ReportView({ f, events, title, requestId, onchain, reportLang = "en", deliveredAtMs, timeErr, retryTime }: { f: Fetched; events: ReturnType<typeof eventsOf>; title: string; requestId: string; onchain?: { resultHash: string; uri: string }; reportLang?: string; deliveredAtMs?: number; timeErr?: boolean; retryTime?: () => void }) {
   const t = useT();
   const lang = useLang();
@@ -410,9 +411,9 @@ function PickCard({ g, e, sent }: { g: ReturnType<typeof normGame>; e?: EventV2;
   const nopick = insufficient || g.verdict === "no-pick" || !g.pick;
   return (
     <li className="card pick">
-      <div className="pick-head"><span><span className="league">{g.league}</span><span className="block strong">{g.label}</span></span>
+      <div className="pick-head"><span>{g.league && <span className="league">{g.league}</span>}<span className="block strong">{g.label}</span></span>
         <span className={`badge ${nopick ? "s4" : "s1"}`}>{insufficient ? t("Insufficient evidence") : nopick ? t("No pick") : `${g.pick?.selection ?? ""}${g.pick?.market ? ` · ${g.pick.market}` : ""}`}</span></div>
-      {!nopick && <Compare swarm={g.probability} book={g.bookmakerProbability} />}
+      {(g.probability !== undefined || g.bookmakerProbability !== undefined) && <Compare swarm={g.probability} book={g.bookmakerProbability} />}
       {e && e.markets.length > 0 ? <MarketTable e={e} /> : !!g.markets?.length && <Markets list={g.markets} />}
       <dl className="facts">
         {g.likelyWinner && <div><dt>{t("Most probable winner")}</dt><dd className="strong">{g.likelyWinner}{g.winnerProbability !== undefined ? ` · ${pct(g.winnerProbability)}` : ""}</dd></div>}
@@ -421,12 +422,13 @@ function PickCard({ g, e, sent }: { g: ReturnType<typeof normGame>; e?: EventV2;
         <div><dt>{t("Confidence")}</dt><dd>{t(String(g.confidence ?? "n/a"))}</dd></div>
         <div><dt>{t("Uncertainty")}</dt><dd>{t(String(g.uncertainty ?? "n/a"))}</dd></div>
         <div><dt>{t("Upset risk")}</dt><dd>{t(String(g.upsetRisk ?? "n/a"))}</dd></div>
-        <div><dt>{t("Result")}</dt><dd>{s.loading ? t("checking…") : t(RESULT[s.data?.result ?? "pending"])}{s.data?.final ? ` · ${s.data.final}` : ""}</dd></div>
+        {!nopick && <div><dt>{t("Result")}</dt><dd>{s.loading ? t("checking…") : t(RESULT[s.data?.result ?? "pending"])}{s.data?.final ? ` · ${s.data.final}` : ""}</dd></div>}
       </dl>
       <div className="two">
-        {!!g.supporting?.length && <div><h3>{t("For")}</h3><ul className="dots">{g.supporting.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
-        {!!g.opposing?.length && <div><h3>{t("Against")}</h3><ul className="dots">{g.opposing.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        {!!g.supporting?.length && <div><h3>{t("For")}</h3><ul className="dots">{g.supporting.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ul></div>}
+        {!!g.opposing?.length && <div><h3>{t("Against")}</h3><ul className="dots">{g.opposing.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ul></div>}
       </div>
+      {!!g.risks?.length && <div><h3>{t("Risks")}</h3><ul className="dots">{g.risks.map((x, i) => <li key={i}><Markdown text={x} /></li>)}</ul></div>}
       {!!g.sources?.length && <details><summary>{t("{n} sources", { n: g.sources.length })}</summary><ul className="dots">{g.sources.map((src, i) => {
         const o = typeof src === "string" ? { url: src } : src;
         return <li key={i}>{o.url ? <a href={o.url} target="_blank" rel="noreferrer">{o.title ?? o.url}</a> : o.title}{o.accessedAt ? <span className="fine"> · {o.accessedAt}</span> : null}</li>;
@@ -936,7 +938,7 @@ export function Dashboard() {
           <Stat k="ETH" v={fmt(ethBalance, 18, 4)} />
           <Stat k="IMD" v={fmt(balance, 18, 3)} />
           {bals.data?.map(({ t, v }) => <Stat key={t.symbol} k={t.symbol} v={fmt(v, t.decimals, 2)} />)}
-          <Stat k={t("Total IMD spent here, confirmed")} v={fmt(spent, 18, 3)} />
+          <Stat k={t("IMD spent on earlier orders, confirmed")} v={fmt(spent, 18, 3)} />
         </div>
       )}
       <section className="stack">

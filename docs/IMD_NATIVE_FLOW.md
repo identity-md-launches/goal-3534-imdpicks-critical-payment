@@ -60,15 +60,18 @@ If IMD refuses the body after payment, record the refusal as the result. It is a
 
 ## Verification records
 
-The merged trunk passes `npx tsc --noEmit` and `npx vite build`. 146 of its 147 tests pass. The tests are offline and simulated: they do not prove live payment, admission or delivery. The imported baseline's earlier results are historical. [Imported README and validation history](../README.md)
+At commit 28ff85f, from `web/`, `npm ci`, `npx tsc --noEmit`, `node --test tests/*.test.mjs` (216 tests: 214 pass, 2 todo) and `node scripts/i18n-check.mjs` pass. Those tests are offline and simulated. The rows below were observed on 2026-11-29 on commit 40669c6; each is marked **live** (real IMD.fun or Ethereum data) or **simulated**. They found defects, and **a repair wave follows; its results are not recorded here.** The imported baseline's earlier results are historical. [Imported README and validation history](../README.md)
 
-| Evidence | Status |
-| --- | --- |
-| Offline unit and render tests | Recorded per wave in the wave results; simulated only |
-| Real-bytecode fork | Not performed |
-| Historical replay of job `3be0bfc6…` | Job, result and artifact reads observed (facts B, D, E); not run through the site's tracker |
-| Free body check | Not possible from the page (fact A); not performed from a server for the current body |
-| Owner's acceptance run | **Not performed: no payment was made** |
+| | Kind | What was observed |
+| --- | --- | --- |
+| a | live | Past order `0xe881aee29502a10dd88ec2217e5c8b0fbea9a281f2cf68e485b0f77f6fcfa267` read through the site's tracker and report reader: paid, then verifying; `report.md` verified; 14 of 14 fights carried both probabilities, with 109 source links. `complete` stayed **false**, because that delivery had no `report.json`. |
+| b | live | 30 real Intake transactions and 2 controls: 25 read as expected; 6 paid through other contracts stayed **pending** (not shown as paid); 1 unrelated revert read as **failed**. |
+| c | simulated | Mainnet fork with real bytecode, 1, 5 and 14 games: an exact 0.5 IMD approval, one `request`, one transfer to the Intake's payee. The gas check came out **12,614 gas units short** for 14 games. |
+| d | live | Six bodies (1, 5 and 14 games, English and Japanese) passed IMD's free check when sent from a server. A browser on imdpicks.com gets **403** from it (fact A), so the page validates locally. |
+| e | simulated | Headless Chromium: a sale walked to "Report ready", 29 of 37 steps passed, and every confirmation gate held; the report cards lost their probabilities and sources. A failure walk passed 11 of 15 steps. |
+| — | — | **Owner's acceptance run: not performed. No payment was made, and `VITE_PAID_RESEARCH_OPEN` stays off.** |
+
+No signing key is needed to pay, be admitted, track or read reports (fact C). 1,999 agents an order is not an option IMD.fun documents (fact D). Merging into production, publishing imdpicks.com and the `www` 525 error are the owner's (fact F).
 
 ## Prior jobs
 
