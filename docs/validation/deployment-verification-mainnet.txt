@@ -1,0 +1,432 @@
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksRefundReserve.sol:165:13
+    │
+165 │         if (block.timestamp < bound + TOPUP_GRACE) return (Ineligible.GracePending, o.payer);
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[unused-return]: return value of an external call is not used
+    ╭▸ src/ImdPicksRefundReserve.sol:166:32
+    │
+166 │         (,,, bool completed) = IIntake(address(ESCROW.INTAKE())).requests(o.requestId);
+    │                                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/unused-return
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksRefundReserve.sol:203:39
+    │
+203 │         (bool ok, bytes memory ret) = address(IMD).call(data);
+    │                                       ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksRefundReserve.sol:180:9
+    │
+180 │         emit ReserveFunded(msg.sender, amount);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksRefundReserve.sol:199:9
+    │
+199 │         emit RefundToppedUp(orderId, payer, amount);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:300:36
+    │
+300 │         if (o.escrow == 0) return (false, false);
+    │                                    ━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:300:43
+    │
+300 │         if (o.escrow == 0) return (false, false);
+    │                                           ━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:301:75
+    │
+301 │         if (o.status == Status.Failed || o.status == Status.Late) return (true, false);
+    │                                                                           ━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:301:81
+    │
+301 │         if (o.status == Status.Failed || o.status == Status.Late) return (true, false);
+    │                                                                                 ━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:302:84
+    │
+302 │         if (o.status == Status.Submitted && block.timestamp > o.deliverBy) return (true, true);
+    │                                                                                    ━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:302:90
+    │
+302 │         if (o.status == Status.Submitted && block.timestamp > o.deliverBy) return (true, true);
+    │                                                                                          ━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:306:21
+    │
+306 │             return (true, true);
+    │                     ━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:306:27
+    │
+306 │             return (true, true);
+    │                           ━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:308:17
+    │
+308 │         return (false, false);
+    │                 ━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[boolean-cst]: misuse of a boolean constant
+    ╭▸ src/ImdPicksEscrow.sol:308:24
+    │
+308 │         return (false, false);
+    │                        ━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/boolean-cst
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:302:45
+    │
+302 │         if (o.status == Status.Submitted && block.timestamp > o.deliverBy) return (true, true);
+    │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:304:66
+    │
+304 │             o.status == Status.Delivered && o.verifiedAt == 0 && block.timestamp > uint256(o.reportedAt) + VERIFY_WINDOW
+    │                                                                  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksEscrow.sol:547:21
+    │
+547 │           requestId = INTAKE.requestWithFailure(
+    │ ┏━━━━━━━━━━━━━━━━━━━━━┛
+548 │ ┃             ACTION,
+549 │ ┃             body,
+550 │ ┃             IIntake.Callback(address(this), this.onResult.selector),
+    ‡ ┃
+553 │ ┃             share
+554 │ ┃         );
+    │ ┗━━━━━━━━━┛
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksEscrow.sol:589:39
+    │
+589 │         (bool ok, bytes memory ret) = address(IMD).call(data);
+    │                                       ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:332:13
+    │
+332 │             deliverBy < block.timestamp + minDeliveryWindowFor(events)
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:333:20
+    │
+333 │                 || deliverBy > block.timestamp + MAX_DELIVERY_WINDOW
+    │                    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:568:9
+    │
+568 │         emit OrderPaid(orderId, o.payer, o.requestId, clientOrderId, o.events, o.bodyHash, o.deliverBy, o.price);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:345:25
+    │
+345 │         o.submittedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:349:20
+    │
+349 │         o.escrow = uint96(escrowShare);
+    │                    ━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint96' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:350:19
+    │
+350 │         o.price = uint96(price);
+    │                   ━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint96' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:383:9
+    │
+383 │         emit OrderRefunded(orderId, o.payer, amount, timedOut);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:378:25
+    │
+378 │         o.finalizedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:408:9
+    │
+408 │         emit OrderSettled(orderId, burn, w1, w2);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:399:25
+    │
+399 │         o.finalizedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:418:13
+    │
+418 │         if (block.timestamp > uint256(o.reportedAt) + VERIFY_WINDOW) revert VerifyWindowClosed();
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:420:24
+    │
+420 │         o.verifiedAt = uint40(block.timestamp);
+    │                        ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:480:13
+    │
+480 │         if (block.timestamp > o.deliverBy) {
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:455:28
+    │
+455 │             o.reportedAt = uint40(block.timestamp);
+    │                            ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:472:24
+    │
+472 │         o.reportedAt = uint40(block.timestamp);
+    │                        ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:505:28
+    │
+505 │             o.reportedAt = uint40(block.timestamp);
+    │                            ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:515:24
+    │
+515 │         o.reportedAt = uint40(block.timestamp);
+    │                        ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unused-return]: return value of an external call is not used
+    ╭▸ src/ImdPicksEscrow.sol:526:45
+    │
+526 │         (address payer,,, bool completed) = INTAKE.requests(requestId);
+    │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/unused-return
+
+Ethereum Mainnet, chain 1, head block 26517978, RPC https://ethereum-rpc.publicnode.com
+PASS  chain id = 1
+== Runtime bytecode against contracts/src (immutables masked) ==
+PASS  ImdPicksEscrow runtime 11765 bytes, build 11765 bytes, identical outside immutables
+      immutable value(s): 0x3322e6dd06ade8377f1f1bcb766f6133d7b64d69
+PASS  ImdPicksRefundReserve runtime 6464 bytes, build 6464 bytes, identical outside immutables
+      immutable value(s): 0xa1988b43dafb75f25adfaa6752bdc5d966038e98
+PASS  verifier code (EIP-7702 delegation, 23 bytes) = 23
+== Constructor arguments (stored as immutables) ==
+PASS  ImdPicksEscrow.VERIFIER() (constructor arg 1) = 0x3322E6DD06Ade8377F1f1BCb766f6133d7b64D69
+PASS  ImdPicksRefundReserve.ESCROW() (constructor arg 1) = 0xa1988b43DaFB75f25aDFaa6752BdC5d966038E98
+PASS  ImdPicksRefundReserve.VERIFIER() = 0x3322E6DD06Ade8377F1f1BCb766f6133d7b64D69
+== Token, treasury and immutable recipients ==
+PASS  escrow IMD() = 0xD34a99Bc0f67aE1bbd63C660e6d0b0dd03E263B7
+PASS  reserve IMD() = 0xD34a99Bc0f67aE1bbd63C660e6d0b0dd03E263B7
+PASS  IMD symbol() = IMD
+PASS  IMD decimals() = 18
+PASS  escrow INTAKE() = 0xa43e6F75ee006411F79Ac1C84120606C2330DE82
+PASS  escrow SWARM_TREASURY() = 0x4e0fA57Bde726079356537E2F34d671E9F41ADbc
+PASS  Intake payTo() (must equal the pinned treasury) = 0x4e0fA57Bde726079356537E2F34d671E9F41ADbc
+PASS  Intake priceOf(job.open@job-1, IMD) = 500000000000000000
+PASS  escrow WALLET_1() = 0x83027AD9d0D5374335086c539dADD1db983441B0
+PASS  escrow WALLET_2() = 0xA02c46e76283677Ca4cB7cf152474477C0f40A88
+PASS  escrow BURN() = 0x000000000000000000000000000000000000dEaD
+PASS  escrow ENGINE_VERSION() = 10
+PASS  escrow SWARM_SHARE() = 500000000000000000
+PASS  reserve TOP_UP() = 500000000000000000
+PASS  reserve TOPUP_GRACE() = 86400
+PASS  reserve checkEscrow() accepts the escrow
+== Prices, distributions and minimum delivery windows for every event count ==
+PASS  distributionOf(1) price swarm burn w1 w2 = 1000000000000000000 500000000000000000 250000000000000000 125000000000000000 125000000000000000
+PASS  minDeliveryWindowFor(1) = 900
+PASS  distributionOf(2) price swarm burn w1 w2 = 1000000000000000000 500000000000000000 250000000000000000 125000000000000000 125000000000000000
+PASS  minDeliveryWindowFor(2) = 900
+PASS  distributionOf(3) price swarm burn w1 w2 = 1000000000000000000 500000000000000000 250000000000000000 125000000000000000 125000000000000000
+PASS  minDeliveryWindowFor(3) = 900
+PASS  distributionOf(4) price swarm burn w1 w2 = 1000000000000000000 500000000000000000 250000000000000000 125000000000000000 125000000000000000
+PASS  minDeliveryWindowFor(4) = 1500
+PASS  distributionOf(5) price swarm burn w1 w2 = 1500000000000000000 500000000000000000 500000000000000000 250000000000000000 250000000000000000
+PASS  minDeliveryWindowFor(5) = 1500
+PASS  distributionOf(6) price swarm burn w1 w2 = 1500000000000000000 500000000000000000 500000000000000000 250000000000000000 250000000000000000
+PASS  minDeliveryWindowFor(6) = 1500
+PASS  distributionOf(7) price swarm burn w1 w2 = 1500000000000000000 500000000000000000 500000000000000000 250000000000000000 250000000000000000
+PASS  minDeliveryWindowFor(7) = 1500
+PASS  distributionOf(8) price swarm burn w1 w2 = 1500000000000000000 500000000000000000 500000000000000000 250000000000000000 250000000000000000
+PASS  minDeliveryWindowFor(8) = 2400
+PASS  distributionOf(9) price swarm burn w1 w2 = 1500000000000000000 500000000000000000 500000000000000000 250000000000000000 250000000000000000
+PASS  minDeliveryWindowFor(9) = 2400
+PASS  distributionOf(10) price swarm burn w1 w2 = 2000000000000000000 500000000000000000 750000000000000000 375000000000000000 375000000000000000
+PASS  minDeliveryWindowFor(10) = 2400
+PASS  distributionOf(11) price swarm burn w1 w2 = 2000000000000000000 500000000000000000 750000000000000000 375000000000000000 375000000000000000
+PASS  minDeliveryWindowFor(11) = 2400
+PASS  distributionOf(12) price swarm burn w1 w2 = 2000000000000000000 500000000000000000 750000000000000000 375000000000000000 375000000000000000
+PASS  minDeliveryWindowFor(12) = 2400
+PASS  distributionOf(13) price swarm burn w1 w2 = 2000000000000000000 500000000000000000 750000000000000000 375000000000000000 375000000000000000
+PASS  minDeliveryWindowFor(13) = 2400
+PASS  distributionOf(14) price swarm burn w1 w2 = 2000000000000000000 500000000000000000 750000000000000000 375000000000000000 375000000000000000
+PASS  minDeliveryWindowFor(14) = 2400
+PASS  priceFor(0) reverts
+PASS  priceFor(15) reverts
+PASS  MAX_DELIVERY_WINDOW() = 259200
+PASS  VERIFY_WINDOW() = 21600
+== Deployment blocks and transactions ==
+PASS  ImdPicksEscrow first has code at block 26517914 (2026-11-29T02:26:23Z)
+PASS  ImdPicksEscrow deployment tx 0x663752c3a7787961cb82bab2344039843db626df6673496ca5c4b9bad591221e (status 1, from 0xcecc29b037f5064fcdf45a5c318f132ef76aa551 to 0xff03410d0fe5fa8f7f59f743de35e333d9857120, gas used 4845072)
+PASS  ImdPicksRefundReserve first has code at block 26517914 (2026-11-29T02:26:23Z)
+PASS  ImdPicksRefundReserve deployment tx 0x663752c3a7787961cb82bab2344039843db626df6673496ca5c4b9bad591221e (status 1, from 0xcecc29b037f5064fcdf45a5c318f132ef76aa551 to 0xff03410d0fe5fa8f7f59f743de35e333d9857120, gas used 4845072)
+
+RESULT: all checks passed

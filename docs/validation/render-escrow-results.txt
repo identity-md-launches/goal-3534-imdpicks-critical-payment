@@ -1,0 +1,5 @@
+Superseded. The earlier render run below this note covered a re-run flow that no longer exists, so it was removed.
+Current state (2026-11-28 revision): the escrow views have no re-run control. Failed shows only "Get 0.5 IMD back".
+A timeout shows the refund. Refunded is a statement. The public failure page reads the linked order (EscrowAttemptStatus).
+Browser rendering was NOT performed this round: Chromium headless shell failed to start (libglib-2.0.so.0 missing).
+Evidence that did run: tsc --noEmit (web and server), i18n-check PASS, node --test server/indexer.test.mjs 8/8, forge 42/42.

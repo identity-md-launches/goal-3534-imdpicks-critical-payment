@@ -1,0 +1,17 @@
+PASS render — renders, no script errors or missing local files
+PASS layout — no horizontal scroll at 320, 390 or 1440
+PASS targets — all 20 controls at least 24px or spaced at 390
+PASS contrast — all measured text meets 4.5:1 (3:1 large)
+PASS casing — no all-caps text in content
+PASS tracking — letter-spacing natural in content (display type may run tight)
+PASS eyebrows — no kicker labels above headings
+PASS type-sizes — 390: 4 sizes in use, 5 with one-offs (13px×9, 15px×24, 17px×14, 22px×5, 40px×1)
+PASS type-faces — families (2): space grotesk, inter
+PASS glyphs — no em dashes or emoji in text
+PASS slogans — no two-beat taglines
+PASS repetition — no repeated lines
+PASS copy-budget — prose on the first screen: 46 words at 390 (bar 60), 46 at 1440 (bar 90)
+PASS chrome — border and shadow together: 0
+PASS motion — transition: all on 0 elements
+PASS share — title "IMD PICKS · Beyond the Odds", favicon, og:title, og:image, description
+16/16

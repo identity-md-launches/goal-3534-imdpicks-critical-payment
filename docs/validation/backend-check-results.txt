@@ -1,0 +1,53 @@
+== compose file parses; services, restart policies, health checks ==
+indexer restart=unless-stopped healthcheck=yes ports=[]
+ingest restart=unless-stopped healthcheck=yes ports=[]
+learner restart=unless-stopped healthcheck=yes ports=[]
+monitor restart=unless-stopped healthcheck=yes ports=[]
+backup restart=unless-stopped healthcheck=yes ports=[]
+caddy restart=unless-stopped healthcheck=yes ports=['80:80', '443:443', '443:443/udp']
+autoheal restart=unless-stopped healthcheck=no ports=[]
+== indexer: read-only pass against Ethereum Mainnet with the deployed escrow and reserve ==
+2026-11-29T02:47:34.025Z pass ok: cursor 26518016, 0 orders
+-- GET /health
+HTTP 200
+{"ok":true,"stale":false,"lastPassAt":"2026-11-29T02:47:34.024Z","cursor":"26518016","head":"26518016","orders":0,"researching":0,"deliveredUnsettled":0,"verificationPending":0,"invalidReports":0,"refundDue":0,"late":0,"reportsPending":0,"keeperErrors":0,"ignoredCallbacks":0}
+-- GET /accounting
+{"error":"developer accounting is not served over HTTP; use the signed-in #/admin view or `node server/indexer.ts --acco
+-- POST /health
+{"error":"read-only"} HTTP 405
+== ingest: one pass (live ESPN feeds) ==
+{"at":"2026-11-29T02:47:36.513Z","r":[{"league":"UFC","ok":true,"shape":"ok","events":14,"inserted":14,"duplicates":0},{"league":"NHL","ok":true,"shape":"ok","events":13,"inserted":22,"duplicates":0},{"league":"NBA","ok":true,"shape":"ok","events":5,"inserted":7,"duplicates":0},{"league":"NFL","ok":
+== learner: one pass ==
+2026-11-29T02:47:36.597Z learn pass ok {"settle":{"settled":0,"waiting":0},"evaluate":[]}
+== monitor: one round against the running indexer ==
+2026-11-29T02:47:36.663Z FAILING: missing
+monitor exit 1 (1 expected: the 'missing' check is down on purpose)
+{
+ "at": "2026-11-29T02:47:36.663Z",
+ "ok": false,
+ "checks": [
+  {
+   "name": "indexer",
+   "ok": true,
+   "status": 200,
+   "ms": 16,
+   "body": {
+    "ok": true,
+    "stale": false,
+    "lastPassAt": "2026-11-29T02:47:34.024Z",
+    "cursor": "26518016",
+    "head": "26518016",
+    "orders": 0,
+  
+== backup: one archive ==
+2026-11-29T02:47:36.736Z backup ok: $TMPDIR/backend-check/backups/imd-picks-2026-11-29T02-47-36-720Z.tar.gz (1 databases, 2 files, 56891 bytes, 0 old archives removed)
+./
+./status/
+./status/status.json
+./knowledge.db
+./indexer/
+./indexer/state.json
+restored knowledge.db integrity: ok events: 103
+== installer ==
+install.sh syntax ok
+install.sh dry run ok

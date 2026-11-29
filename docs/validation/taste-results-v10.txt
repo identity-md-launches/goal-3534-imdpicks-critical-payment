@@ -1,0 +1,18 @@
+# V10 design probe on the committed dist/ (2026-11-28T23:49:51Z): node .imd/reads/skills/design-critic/scripts/taste.mjs --out test/scratch/taste (Playwright 1.x, headless Chromium with locally extracted Ubuntu 24.04 libraries; ESPN and RPC unreachable inside the probe)
+PASS render — renders, no script errors or missing local files | external hosts: site.api.espn.com, ethereum-rpc.publicnode.com, gateway.tenderly.co, rpc.mevblocker.io, ipfs.filebase.io, api.imd.fun
+PASS layout — no horizontal scroll at 320, 390 or 1440 | no text box overlaps another | no floating control covers text | no text cut off by overflow: hidden
+PASS targets — all 20 controls at least 24px or spaced at 390 | 5 under the 44px comfortable size
+PASS contrast — all measured text meets 4.5:1 (3:1 large) | 28 text boxes over images, video, canvas or gradients not measured
+PASS casing — no all-caps text in content
+PASS tracking — letter-spacing natural in content (display type may run tight)
+PASS eyebrows — no kicker labels above headings
+PASS type-sizes — 390: 4 sizes in use, 5 with one-offs (13px×9, 15px×24, 17px×14, 22px×5, 40px×1) | 1440: 4 sizes in use, 5 with one-offs (13px×11, 15px×27, 17px×15, 22px×5, 56px×1) | bar: 6 sizes used more than once, 8 counting one-offs, per width
+PASS type-faces — families (2): space grotesk, inter | weights (2): 400, 600
+PASS glyphs — no em dashes or emoji in text
+PASS slogans — no two-beat taglines
+PASS repetition — no repeated lines
+PASS copy-budget — prose on the first screen: 46 words at 390 (bar 60), 46 at 1440 (bar 90) | all words on the first screen: 73 at 390, 88 at 1440 | whole page: 273 words, 186 of them prose
+PASS chrome — border and shadow together: 0 | cards inside cards: 0 | gradient text: 0
+PASS motion — transition: all on 0 elements | endless animations: 1; still running with reduced motion: 0
+PASS share — title "IMD PICKS · Beyond the Odds", favicon, og:title, og:image, description
+16 / 16

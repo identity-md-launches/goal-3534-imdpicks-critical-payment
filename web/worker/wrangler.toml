@@ -1,0 +1,32 @@
+# IMD PICKS settlement Worker. Dashboard setup needs no CLI: see docs/CLOUDFLARE.md (paste dist/worker.js).
+# CLI alternative (from web/worker): npx wrangler@4 deploy   (wrangler is not a project dependency on purpose)
+name = "imd-picks-settlement"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# One keeper pass a minute. Each pass is bounded (MAX orders, SUBREQUEST_BUDGET) and guarded by a D1 lease.
+[triggers]
+crons = ["* * * * *"]
+
+# Create the database first (dashboard: Storage & Databases > D1 > Create, name "imd-picks"), then paste its id here.
+# The Worker creates its tables on first use; schema.sql is the same schema for the D1 console.
+[[d1_databases]]
+binding = "DB"
+database_name = "imd-picks"
+database_id = "SET_AFTER_CREATING_THE_D1_DATABASE"
+
+# Public, non-secret settings. Secrets (VERIFIER_PRIVATE_KEY, ADMIN_TOKEN, RPC_URL) are set with
+# `npx wrangler secret put NAME` or in the dashboard as type "Secret", never here.
+[vars]
+# The activation switch on the Worker side. "true" only after the end-to-end checklist in docs/CLOUDFLARE.md passed.
+PAYMENTS_OPEN = "false"
+ALLOWED_ORIGINS = "https://imdpicks.com,https://www.imdpicks.com,https://imd-picks-you-select-the-ga-e617.imd.site"
+# New paid orders are refused (site shows "busy") while this many orders are still researching.
+MAX_OPEN_ORDERS = "8"
+# 0.002 ETH: below this the verifier cannot reliably pay verifyDelivery + settle gas, so new orders are refused.
+MIN_VERIFIER_WEI = "2000000000000000"
+# Free plan: 50 subrequests per invocation. Workers Paid: raise to 500.
+SUBREQUEST_BUDGET = "45"
+RATE_LIMIT_PER_MIN = "120"
+STALE_MS = "600000"

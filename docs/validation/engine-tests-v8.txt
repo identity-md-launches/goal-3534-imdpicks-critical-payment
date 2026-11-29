@@ -1,0 +1,18 @@
+✔ deadline: no measurements -> conservative unvalidated fallback, never the old 3 h (0.977754ms)
+✔ deadline: targets 20/30/45 used only when measured p95 fits (validated) (0.909291ms)
+✔ deadline: slow measured Swarm or a long queue lengthens the lead instead of validating the target (0.270728ms)
+✔ deadline recheck before charging: 1, 5 and 14 events, exclusions converge (0.618202ms)
+✔ deliverBy: before the earliest start, inside the escrow's bounds; late is never pre-event (0.222425ms)
+✔ report v3: math, no-vig from the same market only, best value separate from most likely (0.637852ms)
+✔ report v3: validator rejects bad sums, intervals, invented prices, forced picks and unlabelled late reports (0.362426ms)
+✔ combined probability: independent events multiply; same-event legs are refused (0.161113ms)
+✔ scoring, ROI and leakage guard (0.452872ms)
+✔ knowledge store: migrations, dedupe, conflicts, immutable pre-event predictions, retry on failure (2008.333193ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2179.127765

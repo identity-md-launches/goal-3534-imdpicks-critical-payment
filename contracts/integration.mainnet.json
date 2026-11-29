@@ -1,0 +1,99 @@
+{
+  "_note": "Website/backend integration configuration for the deployed IMD PICKS V10 launch on Ethereum Mainnet (launch job 0be50153-c313-4f1a-a2ad-ae2051dd66d9, source github.com/identity-md-launches/launch-3528-imd-picks). Addresses, transaction and block were read from Mainnet and checked by contracts/verify-deployment.sh (docs/validation/deployment-verification-mainnet.txt). Nothing here activates customer payments.",
+  "chainId": 1,
+  "contracts": {
+    "ImdPicksEscrow": {
+      "address": "0xa1988b43DaFB75f25aDFaa6752BdC5d966038E98",
+      "deploymentTx": "0x663752c3a7787961cb82bab2344039843db626df6673496ca5c4b9bad591221e",
+      "deploymentBlock": 26517914,
+      "abi": "contracts/abi/ImdPicksEscrow.json",
+      "constructorArgs": [
+        {
+          "name": "verifier",
+          "type": "address",
+          "value": "0x3322e6dd06ade8377f1f1bcb766f6133d7b64d69"
+        }
+      ],
+      "constructorArgsAbiEncoded": "0x0000000000000000000000003322e6dd06ade8377f1f1bcb766f6133d7b64d69"
+    },
+    "ImdPicksRefundReserve": {
+      "address": "0xC93f2CBc2E3C9EF3772aF8A6160ef36422772584",
+      "deploymentTx": "0x663752c3a7787961cb82bab2344039843db626df6673496ca5c4b9bad591221e",
+      "deploymentBlock": 26517914,
+      "abi": "contracts/abi/ImdPicksRefundReserve.json",
+      "constructorArgs": [
+        {
+          "name": "escrow",
+          "type": "address",
+          "value": "0xa1988b43DaFB75f25aDFaa6752BdC5d966038E98"
+        }
+      ],
+      "constructorArgsAbiEncoded": "0x000000000000000000000000a1988b43dafb75f25adfaa6752bdc5d966038e98"
+    }
+  },
+  "compiler": {
+    "solc": "0.8.28",
+    "evmVersion": "cancun",
+    "optimizer": true,
+    "optimizerRuns": 200,
+    "bytecodeHash": "none"
+  },
+  "fixed": {
+    "IMD": "0xD34a99Bc0f67aE1bbd63C660e6d0b0dd03E263B7",
+    "INTAKE": "0xa43e6F75ee006411F79Ac1C84120606C2330DE82",
+    "SWARM_TREASURY": "0x4e0fA57Bde726079356537E2F34d671E9F41ADbc",
+    "WALLET_1": "0x83027AD9d0D5374335086c539dADD1db983441B0",
+    "WALLET_2": "0xA02c46e76283677Ca4cB7cf152474477C0f40A88",
+    "VERIFIER": "0x3322e6dd06ade8377f1f1bcb766f6133d7b64d69",
+    "priceWei": {
+      "1-4": "1000000000000000000",
+      "5-9": "1500000000000000000",
+      "10-14": "2000000000000000000"
+    },
+    "swarmShareWei": "500000000000000000",
+    "minDeliveryWindowSeconds": {
+      "1-3": 900,
+      "4-7": 1500,
+      "8-14": 2400
+    },
+    "maxDeliveryWindowSeconds": 259200,
+    "verifyWindowSeconds": 21600,
+    "reserveTopUpWei": "500000000000000000",
+    "reserveTopUpGraceSeconds": 86400
+  },
+  "website": {
+    "ESCROW": "compiled into web/src/config.ts (DEPLOYMENT.escrow)",
+    "ESCROW_FROM_BLOCK": "26517914",
+    "RESERVE": "compiled into web/src/config.ts (DEPLOYMENT.reserve)",
+    "PAID_RESEARCH_OPEN": "false in web/src/config.ts: customer payments stay closed"
+  },
+  "indexer": {
+    "ESCROW_ADDRESS": "0xa1988b43DaFB75f25aDFaa6752BdC5d966038E98",
+    "RESERVE_ADDRESS": "0xC93f2CBc2E3C9EF3772aF8A6160ef36422772584",
+    "START_BLOCK": "26517914",
+    "RPC_URL": "<an Ethereum Mainnet RPC, e.g. https://ethereum-rpc.publicnode.com>",
+    "KEEPER_PRIVATE_KEY": "the verifier's own key, kept in the operator's secret store; never in this repository and never requested by this work"
+  },
+  "reserveEligibility": [
+    "eligible",
+    "not-refunded",
+    "refused",
+    "already-topped-up",
+    "late-report",
+    "grace-pending",
+    "intake-completed",
+    "report-delivered"
+  ],
+  "deployment": {
+    "factory": "0xff03410d0fe5fa8f7f59f743de35e333d9857120",
+    "sender": "0xcecc29b037f5064fcdf45a5c318f132ef76aa551",
+    "tx": "0x663752c3a7787961cb82bab2344039843db626df6673496ca5c4b9bad591221e",
+    "block": 26517914,
+    "timestamp": "2026-11-29T02:26:23Z",
+    "gasUsed": 4845072,
+    "runtimeBytes": {
+      "ImdPicksEscrow": 11765,
+      "ImdPicksRefundReserve": 6464
+    }
+  }
+}

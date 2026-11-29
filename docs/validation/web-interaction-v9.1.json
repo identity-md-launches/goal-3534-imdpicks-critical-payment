@@ -1,0 +1,41 @@
+{
+ "cards": 15,
+ "tiers": {
+  "1": "1",
+  "4": "1",
+  "5": "1.5",
+  "9": "1.5",
+  "10": "2",
+  "14": "2"
+ },
+ "errors390": [],
+ "unicodeInCheckout": true,
+ "focus": [
+  "button:Close",
+  "Tab -> summary:Payment terms, refunds and coverage",
+  "Tab -> button:Close",
+  "Shift+Tab -> summary:Payment terms, refunds and coverage",
+  "Shift+Tab -> button:Close"
+ ],
+ "termsOpen": true,
+ "errorsFocus": [],
+ "desktop": {
+  "copy": [
+   56,
+   243,
+   640
+  ],
+  "side": [
+   984,
+   128,
+   352
+  ]
+ },
+ "nextUpNames": [
+  "Away Club 0 at Home Club 0",
+  "Félix Auger-Aliassime vs Даниил Медведев",
+  "Away Club 1 at Home Club 1",
+  "Away Club 2 at Home Club 2"
+ ],
+ "errorsDesktop": []
+}

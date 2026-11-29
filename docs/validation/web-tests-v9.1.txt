@@ -1,0 +1,65 @@
+# V9.1 web/backend tests, 2026-11-28T23:05:42Z, from web/ with npm ci'd dependencies, Node v24.21.0
+$ npm run typecheck && npx tsc --noEmit -p server/tsconfig.json
+typecheck exit: ok (no diagnostics)
+$ node scripts/i18n-check.mjs
+643 translatable source strings checked in 9 non-English languages.
+PASS every string has an entry in every language, with its placeholders kept.
+$ node --test tests/*.test.mjs server/indexer.test.mjs
+✔ CallbackIgnored is recorded without becoming an order, and an old '0x' record is discarded (8.966088ms)
+✔ a delivered manifest's report files are downloaded, verified and stored; missing files retry alone (10.767474ms)
+✔ a file whose bytes do not match the manifest hash is not stored and stays missing (4.822162ms)
+✔ a record from an older state file is migrated: its flat outcome is dropped and re-read from the Intake (2.604598ms)
+✔ the Swarm manifest's bare-hex SHA-256 digest verifies (and 0x / upper case too); a malformed digest does not (3.806102ms)
+✔ the archive serves verified report files by request id and artifact while the original host is down (3.984407ms)
+✔ developer accounting is never served over HTTP, with or without credentials (0.997565ms)
+✔ a customer's orders are found through a 10,000-block eth_getLogs limit, and a failed window keeps what was read (1.839058ms)
+✔ V8.1 gate: the keeper refunds a FAILED order and does NOT settle a delivered order whose report is not retrieved (2.362375ms)
+✔ V8.1 gate: a retrieved, hash-verified, schema-valid v3 report is attested, then settled (4.532009ms)
+✔ V8.1 gate: a stored report that fails the v3 schema is rejected and refunded, never settled (2.211624ms)
+✔ V8.1 gate: a report confirmed after the event start but labelled pre-event is invalid (6.450176ms)
+✔ V9.1 gate: a valid report for ONE event of a five-event order is rejected and refunded, never attested (2.020977ms)
+✔ V9.1 gate: duplicate and unrelated events are rejected; the exact purchased set is attested and settled (6.136689ms)
+✔ V9.1 gate: an Intake body that does not match the committed bodyHash decides nothing and retries (1.504121ms)
+✔ V9.1 verifyArchived: without the purchased list, or with a partial bundle, the delivery is invalid (0.584492ms)
+✔ reserve: a refunded failed order is topped up once; a refusal never; an empty reserve retries later (1.571396ms)
+✔ reserve V9.1: a refunded 5-event order needs exactly half its tier price, retries after funding and pays once (0.954585ms)
+✔ reserve V9.1: a refunded 10-event order needs exactly half its tier price, retries after funding and pays once (0.779638ms)
+✔ health: 503 when stale, and the counts a monitor alerts on (0.328353ms)
+✔ V8.1 /latency: only verified deliveries are samples; failures are counted apart and cannot validate (1.414774ms)
+✔ deadline: no measurements -> conservative unvalidated fallback, never the old 3 h (1.673528ms)
+✔ deadline: targets 20/30/45 used only when measured p95 fits (validated) (1.713313ms)
+✔ deadline: slow measured Swarm or a long queue lengthens the lead instead of validating the target (0.543927ms)
+✔ deadline recheck before charging: 1, 5 and 14 events, exclusions converge (1.338202ms)
+✔ deliverBy: before the earliest start, inside the escrow's bounds; late is never pre-event (0.354403ms)
+✔ report v3: math, no-vig from the same market only, best value separate from most likely (0.99986ms)
+✔ report v3: validator rejects bad sums, intervals, invented prices, forced picks and unlabelled late reports (0.544768ms)
+✔ combined probability: independent events multiply; same-event legs are refused (0.247573ms)
+✔ scoring, ROI and leakage guard (0.688347ms)
+✔ knowledge store: migrations, dedupe, conflicts, immutable pre-event predictions, retry on failure (2011.636758ms)
+✔ ESPN team id 1 in NBA and NFL stays two participants (5.343998ms)
+✔ migration 002 splits participants an earlier version merged across sports (118.793453ms)
+✔ a confirmed duplicate odds payload is fresh: one row, first fetch kept, confirmation time current (5.766777ms)
+✔ ESPN tennis groupings[].competitions are parsed and deduplicated; unsupported shapes are flagged (6.294704ms)
+✔ verified on-time reports become immutable predictions, settle from ingested results, and are evaluated (5.295237ms)
+✔ promotion compares candidate, bookmaker and prior model on the same paired holdout (22.096708ms)
+✔ pricing: boundaries 1/4/5/9/10/14 map to 1, 1, 1.5, 1.5, 2, 2 IMD (1.341818ms)
+✔ pricing: 0, 15, fractions and NaN are refused (the contract reverts BadEventCount) (0.483604ms)
+✔ pricing: every tier splits 50/25/12.5/12.5 exactly in wei, wallets equal, no remainder (0.97392ms)
+✔ pricing: refunds scale by tier (escrow half; reserve tops up the Swarm half; never more than paid) (0.263862ms)
+✔ pricing: display amounts and next-tier hints (0.475168ms)
+✔ pricing: tiers are contiguous and cover exactly 1..14 (0.223378ms)
+✔ pre-payment recheck: a successful refresh WITHOUT the selected event excludes it as removed (2.363979ms)
+✔ pre-payment recheck: a failed league or failed load is 'unavailable', never eligible (0.581817ms)
+✔ pre-payment recheck: start times come from the fresh feed; a moved start past the deadline is excluded (0.340195ms)
+✔ pre-payment recheck: dropping events recomputes the tier (0.618135ms)
+✔ labels keep non-Latin participant names in full and stay one job-body line (0.712813ms)
+✔ artifact completeness: one report per purchased event, no partial, duplicate or unrelated delivery (0.830392ms)
+✔ late refund amount follows the archived order's tier price; legacy flat orders keep 0.5 IMD (0.284302ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2255.569353

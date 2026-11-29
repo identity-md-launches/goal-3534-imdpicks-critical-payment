@@ -1,0 +1,14 @@
+✔ CallbackIgnored is recorded without becoming an order, and an old '0x' record is discarded (4.291591ms)
+✔ a delivered manifest's report files are downloaded, verified and stored; missing files retry alone (5.794438ms)
+✔ a file whose bytes do not match the manifest hash is not stored and stays missing (2.524354ms)
+✔ a record from an older state file is migrated: its flat outcome is dropped and re-read from the Intake (1.096288ms)
+✔ the Swarm manifest's bare-hex SHA-256 digest verifies (and 0x / upper case too); a malformed digest does not (2.163392ms)
+✔ the archive serves verified report files by request id and artifact while the original host is down (2.273567ms)
+✔ developer accounting is never served over HTTP, with or without credentials (0.715516ms)
+✔ a customer's orders are found through a 10,000-block eth_getLogs limit, and a failed window keeps what was read (0.994084ms)
+✔ V-2: the keeper refunds a FAILED order without the customer, and settles a delivered one (1.21132ms)
+✔ reserve: a refunded failed order is topped up once; a refusal never; an empty reserve retries later (1.31064ms)
+✔ health: 503 when stale, and the counts a monitor alerts on (0.27257ms)
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0

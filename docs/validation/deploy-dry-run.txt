@@ -1,0 +1,29 @@
+# contracts/deploy.sh dry with DEPLOY_REFUND_RESERVE=1 on a local fork of Ethereum Mainnet (no key, nothing broadcast)
+== Logs ==
+  ImdPicksEscrow: 0x5b73C5498c1E3b4dbA84de0F1833c4a029d90519
+  escrow runtime bytes: 7222
+  ImdPicksRefundReserve: 0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496
+  Intake price (wei): 500000000000000000
+  Intake callbackGas: 200000
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 1
+
+Estimated max fee per gas: 0.083646778 gwei
+Estimated base fee per gas: 0.041323389 gwei
+Estimated max priority fee per gas: 0.001 gwei
+
+Estimated total gas used for script: 3113735
+
+Estimated amount required: 0.00026045390029583 ETH
+
+==========================
+Warning: Simulated with Foundry's default sender, so addresses and nonces may not match your deployer. Set your own --sender.
+
+SIMULATION COMPLETE. To broadcast these transactions, add --broadcast and wallet configuration(s) to the previous command. See forge script --help for more.
+
+
+

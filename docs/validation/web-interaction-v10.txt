@@ -1,0 +1,38 @@
+# V10 browser interaction check (2026-11-28T23:49:51Z): Playwright 1.x headless Chromium on the served dist/ at 390x844 and 1440x844; external hosts (ESPN, RPC) blocked, so live schedules and chain reads are not exercised
+PASS 390: main action "Select events" visible on load
+PASS 390: main action inside the first screen (y=418)
+PASS 390: main action navigates (/sports)
+PASS 390: How It Works states the fixed 0.5 IMD Swarm share
+PASS 390: reserve disclosure states the 0.5 IMD top-up
+PASS 390: no stale "half" wording on How It Works
+PASS 390: tier prices unchanged (1 / 1.5 / 2 IMD)
+PASS 390: no horizontal overflow on #/how (0px)
+PASS 390: #/economy renders without stale V9 split figures
+PASS 390: #/safe renders without stale V9 split figures
+PASS 390: #/dashboard renders without stale V9 split figures
+PASS 390: #/record renders without stale V9 split figures
+PASS 390: #/sports renders without stale V9 split figures
+PASS 390: #/mine renders without stale V9 split figures
+PASS 390: #/research renders without stale V9 split figures
+PASS 390: French How It Works carries the V10 disclosure
+PASS 390: Japanese How It Works carries the V10 disclosure
+PASS 390: no page errors ()
+PASS 1440: main action "Select events" visible on load
+PASS 1440: main action inside the first screen (y=412)
+PASS 1440: main action navigates (/sports)
+PASS 1440: How It Works states the fixed 0.5 IMD Swarm share
+PASS 1440: reserve disclosure states the 0.5 IMD top-up
+PASS 1440: no stale "half" wording on How It Works
+PASS 1440: tier prices unchanged (1 / 1.5 / 2 IMD)
+PASS 1440: no horizontal overflow on #/how (0px)
+PASS 1440: #/economy renders without stale V9 split figures
+PASS 1440: #/safe renders without stale V9 split figures
+PASS 1440: #/dashboard renders without stale V9 split figures
+PASS 1440: #/record renders without stale V9 split figures
+PASS 1440: #/sports renders without stale V9 split figures
+PASS 1440: #/mine renders without stale V9 split figures
+PASS 1440: #/research renders without stale V9 split figures
+PASS 1440: French How It Works carries the V10 disclosure
+PASS 1440: Japanese How It Works carries the V10 disclosure
+PASS 1440: no page errors ()
+36/36 passed

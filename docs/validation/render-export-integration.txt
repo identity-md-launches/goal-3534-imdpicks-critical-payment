@@ -1,0 +1,12 @@
+PASS deployment card lists the escrow
+PASS deployment card lists the reserve, verifier, block and tx
+PASS deployment card says payments are closed
+PASS ledger renders its loading state for the deployed escrow
+PASS reserve line renders its checking state
+PASS 12-event terms: 1.5 IMD refundable, 0.5 Swarm, 0.75 burn, 0.375 each
+PASS terms disclose that delivered-then-rejected reports are not topped up
+PASS index.html: title, favicon, description, og:title, og:image
+PASS index.html: asset URLs are relative
+PASS bundle carries the deployed escrow, reserve and block
+PASS bundle has no placeholder text for the escrow
+all render and export checks passed

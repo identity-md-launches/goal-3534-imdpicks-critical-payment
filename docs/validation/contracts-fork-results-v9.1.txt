@@ -1,0 +1,27 @@
+# V9.1 mainnet-fork suite, 2026-11-28T23:03:20Z: FORK_URL=<read-only Ethereum Mainnet archive RPC> FORK_BLOCK=26516781 FOUNDRY_SOLC=solc 0.8.28+commit.7893614a (sha256 9a0fb7e0…6f25) bash contracts/test.sh --match-path test/ImdPicksEscrow.fork.t.sol
+# Fixed: test_fork_gasFigures approves esc.priceFor(14) = 2 IMD (was 1 IMD, which reverted TokenCallFailed).
+Ran 9 tests for test/ImdPicksEscrow.fork.t.sol:ImdPicksEscrowForkTest
+[PASS] test_fork_V1_resultArgsNamingAnotherRequest_ignored() (gas: 1064387)
+[PASS] test_fork_V9_tiers_realIntake_settle() (gas: 1701074)
+[PASS] test_fork_gasFigures() (gas: 2619054)
+Logs:
+  gas approve 2 IMD: 55657
+  gas pay (14 events, 7.1 KB body; excl. calldata): 607893
+  gas Intake.complete incl. onResult (paid by the Swarm writer): 87232
+  gas verifyDelivery (keeper): 81676
+  gas settle (keeper): 200678
+  gas refund (keeper or customer): 127385
+  escrow runtime bytes: 10456
+
+[PASS] test_fork_realIntake_failure_refund() (gas: 684709)
+[PASS] test_fork_realTokenAndIntake_settle() (gas: 947577)
+[PASS] test_fork_refundReserve_fullRefund() (gas: 1963622)
+Logs:
+  gas topUp (real IMD): 150068
+
+[PASS] test_fork_refusedOrder_onlyRefund_noSecondCharge() (gas: 755378)
+[PASS] test_fork_starvedCallback_timeoutRefund() (gas: 713945)
+[PASS] test_fork_tokenFacts() (gas: 40814)
+Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 1.13s (1.33s CPU time)
+
+Ran 1 test suite in 1.13s (1.13s CPU time): 9 tests passed, 0 failed, 0 skipped (9 total tests)

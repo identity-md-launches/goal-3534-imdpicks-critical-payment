@@ -1,0 +1,28 @@
+PASS verifyEscrow accepts the deployed escrow (constants match)
+PASS verifyEscrow refuses a wrong address (the IMD token)
+PASS findOrder: no order yet, attempt 0 payable
+PASS quote: needs approval, enough IMD, live Intake price 0.5 fits
+PASS approveExact approves exactly 1 IMD
+PASS approveExact skips when already approved
+PASS orderId mirrors the contract derivation
+PASS customer charged exactly 1 IMD
+PASS interrupted payment recovered from tx hash
+PASS duplicate payment refused in simulation (OrderExists), no gas spent
+PASS findOrder after reload: Submitted, not payable again, phase researching
+PASS swarmProgress: real Intake reports not completed yet
+PASS indexer recorded the order and its persistent Swarm task id
+PASS indexer re-run is idempotent (no duplicate history)
+PASS real Intake callback marked the order Delivered
+PASS swarmProgress reads Completed with uri and delivered=true
+report: {"path":"reports/0xbd5c049c9b6db1c54c97a5a850aae6fb1e11119f3dc56f80656f7fc0b5471fbc/result.json","bytes":1069,"hashOk":true,"source":"https://ipfs.filebase.io/ipfs/bafybeiaaw2f5teajjrv2wujukliokhbbxpjijm5jnruo7effhefiev6uqi/result.json","at":"2026-11-28T18:58:16.089Z"} 
+PASS indexer downloaded the report and verified it against the on-chain hash
+PASS keeper settled the delivered order
+PASS settle paid 0.125 / 0.125 / 0.25 exactly
+PASS accounting reconciles exactly
+PASS failure callback: phase failed (refund or free retry offered)
+PASS free retry submitted a new Swarm job at no charge
+PASS no report in 3 days: refund available
+PASS timeout refund returned 0.5 IMD
+PASS after a refund the same selection can be paid again under attempt 1
+
+25 passed, 0 failed

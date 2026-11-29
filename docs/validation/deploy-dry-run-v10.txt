@@ -1,0 +1,38 @@
+# V10 deploy dry run (simulation only, nothing broadcast): VERIFIER_ADDRESS=0x...0001 (simulation-only placeholder, never for broadcast) DEPLOY_REFUND_RESERVE=1 ./deploy.sh dry, fork of block ~26517065, 2026-11-28T23:40:49Z
+No files changed, compilation skipped
+Script ran successfully.
+
+== Return ==
+esc: contract ImdPicksEscrow 0x5b73C5498c1E3b4dbA84de0F1833c4a029d90519
+reserve: contract ImdPicksRefundReserve 0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496
+
+== Logs ==
+  ImdPicksEscrow: 0x5b73C5498c1E3b4dbA84de0F1833c4a029d90519
+  escrow runtime bytes: 10706
+  ImdPicksRefundReserve: 0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496
+  Intake price (wei): 500000000000000000
+  Intake callbackGas: 200000
+
+## Setting up 1 EVM.
+
+==========================
+
+Chain 1
+
+Estimated max fee per gas: 0.08429272 gwei
+Estimated base fee per gas: 0.04164636 gwei
+Estimated max priority fee per gas: 0.001 gwei
+
+Estimated total gas used for script: 4326784
+
+Estimated amount required: 0.00036471639221248 ETH
+
+==========================
+Warning: Simulated with Foundry's default sender, so addresses and nonces may not match your deployer. Set your own --sender.
+
+SIMULATION COMPLETE. To broadcast these transactions, add --broadcast and wallet configuration(s) to the previous command. See forge script --help for more.
+
+Transactions saved to: /tmp/claude-1000/imd-picks-forge/broadcast/Deploy.s.sol/1/dry-run/run-latest.json
+
+Sensitive values saved to: /tmp/claude-1000/imd-picks-forge/cache/Deploy.s.sol/1/dry-run/run-latest.json
+

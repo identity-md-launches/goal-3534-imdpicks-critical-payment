@@ -1,0 +1,10 @@
+node_modules/
+**/node_modules/
+.npm/
+.cache/
+*.tgz
+test/scratch/
+# Local Worker secrets (wrangler dev). Only the template is tracked.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

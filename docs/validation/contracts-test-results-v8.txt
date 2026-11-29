@@ -1,0 +1,525 @@
+Compiling 1 files with Solc 0.8.28
+Solc 0.8.28 finished in 706.89ms
+Compiler run successful!
+
+╭-----------------------+------------------+-------------------+--------------------+---------------------╮
+| Contract              | Runtime Size (B) | Initcode Size (B) | Runtime Margin (B) | Initcode Margin (B) |
++=========================================================================================================+
+| Deploy                | 18,088           | 18,116            | 6,488              | 31,036              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| Handler               | 7,131            | 8,579             | 17,445             | 40,573              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| ImdPicksEscrow        | 8,468            | 8,501             | 16,108             | 40,651              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| ImdPicksRefundReserve | 3,683            | 4,425             | 20,893             | 44,727              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| MockIMD               | 2,974            | 3,002             | 21,602             | 46,150              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| MockIntake            | 3,614            | 3,642             | 20,962             | 45,510              |
+|-----------------------+------------------+-------------------+--------------------+---------------------|
+| Reenterer             | 260              | 394               | 24,316             | 48,758              |
+╰-----------------------+------------------+-------------------+--------------------+---------------------╯
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+   ╭▸ src/ImdPicksRefundReserve.sol:99:13
+   │
+99 │         if (block.timestamp < uint256(o.finalizedAt) + TOPUP_GRACE) return (Ineligible.GracePending, o.payer);
+   │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   │
+   ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[unused-return]: return value of an external call is not used
+    ╭▸ src/ImdPicksRefundReserve.sol:100:32
+    │
+100 │         (,,, bool completed) = IIntake(address(ESCROW.INTAKE())).requests(o.requestId);
+    │                                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/unused-return
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksRefundReserve.sol:134:39
+    │
+134 │         (bool ok, bytes memory ret) = address(IMD).call(data);
+    │                                       ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksRefundReserve.sol:113:9
+    │
+113 │         emit ReserveFunded(msg.sender, amount);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksRefundReserve.sol:130:9
+    │
+130 │         emit RefundToppedUp(orderId, payer, TOP_UP);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:176:45
+    │
+176 │         if (o.status == Status.Submitted && block.timestamp > o.deliverBy) return (true, true);
+    │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksEscrow.sol:353:21
+    │
+353 │   …     requestId = INTAKE.requestWithFailure(
+    │ ┏━━━━━━━━━━━━━━━━━━━┛
+354 │ ┃ …         ACTION, body, IIntake.Callback(address(this), this.onResult.selector), this.onFailure.selector, address(IMD), SWARM_SHARE
+355 │ ┃ …     );
+    │ ┗━━━━━━━┛
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[reentrancy-no-eth]: external call can be reentered before `_lock` is updated
+    ╭▸ src/ImdPicksEscrow.sol:374:39
+    │
+374 │         (bool ok, bytes memory ret) = address(IMD).call(data);
+    │                                       ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-no-eth
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:198:13
+    │
+198 │         if (deliverBy < block.timestamp + MIN_DELIVERY_WINDOW || deliverBy > block.timestamp + MAX_DELIVERY_WINDOW) {
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:198:66
+    │
+198 │         if (deliverBy < block.timestamp + MIN_DELIVERY_WINDOW || deliverBy > block.timestamp + MAX_DELIVERY_WINDOW) {
+    │                                                                  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:226:9
+    │
+226 │         emit OrderPaid(orderId, msg.sender, requestId, clientOrderId, events, bodyHash, deliverBy);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:210:25
+    │
+210 │         o.submittedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:212:20
+    │
+212 │         o.escrow = uint96(ESCROW_SHARE);
+    │                    ━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint96' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:244:9
+    │
+244 │         emit OrderRefunded(orderId, o.payer, amount, timedOut);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:239:25
+    │
+239 │         o.finalizedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[reentrancy-events]: event emitted after an external call; reentrancy can reorder or fabricate logs that off-chain consumers rely on
+    ╭▸ src/ImdPicksEscrow.sol:265:9
+    │
+265 │         emit OrderSettled(orderId, BURN_SHARE, WALLET_SHARE, WALLET_SHARE);
+    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/reentrancy-events
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:256:25
+    │
+256 │         o.finalizedAt = uint40(block.timestamp);
+    │                         ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[block-timestamp]: usage of `block.timestamp` in a comparison may be manipulated by validators
+    ╭▸ src/ImdPicksEscrow.sol:304:13
+    │
+304 │         if (block.timestamp > o.deliverBy) {
+    │             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/block-timestamp
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:286:28
+    │
+286 │             o.reportedAt = uint40(block.timestamp);
+    │                            ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:296:24
+    │
+296 │         o.reportedAt = uint40(block.timestamp);
+    │                        ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unsafe-typecast]: typecast can truncate values
+    ╭▸ src/ImdPicksEscrow.sol:326:24
+    │
+326 │         o.reportedAt = uint40(block.timestamp);
+    │                        ━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ├ note: consider disabling this lint if you're certain the cast is safe
+    │       
+    │       // casting to 'uint40' is safe because [explain why]
+    │       // forge-lint: disable-next-line(unsafe-typecast)
+    │       
+    │       
+    ╰ help: https://getfoundry.sh/forge/linting/unsafe-typecast
+
+warning[unused-return]: return value of an external call is not used
+    ╭▸ src/ImdPicksEscrow.sol:337:45
+    │
+337 │         (address payer,,, bool completed) = INTAKE.requests(requestId);
+    │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━
+    │
+    ╰ help: https://getfoundry.sh/forge/linting/unused-return
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/utils/Fixture.sol:38:55
+    │
+ 38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+    │                                                       ━━━━━━━━━━━━━━━
+    │
+    ⸬  test/ImdPicksEscrow.t.sol:273:9
+    │
+273 │         vm.warp(esc.getOrder(orderId).deliverBy); // at the deadline: still on time, not refundable
+    │         ──────────────────────────────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/utils/Fixture.sol:38:55
+    │
+ 38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+    │                                                       ━━━━━━━━━━━━━━━
+    │
+    ⸬  test/ImdPicksEscrow.t.sol:501:9
+    │
+501 │         vm.warp(esc.getOrder(a).deliverBy);
+    │         ────────────────────────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/ImdPicksEscrow.t.sol:504:17
+    │
+504 │         vm.warp(block.timestamp + 1);
+    │         ────────━━━━━━━━━━━━━━━───── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/utils/Fixture.sol:38:55
+    │
+ 38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+    │                                                       ━━━━━━━━━━━━━━━
+    │
+    ⸬  test/ImdPicksEscrow.t.sol:545:9
+    │
+545 │         vm.warp(block.timestamp + bound(dt, 0, 5 days));
+    │         ─────────────────────────────────────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/ImdPicksEscrow.t.sol:545:17
+    │
+545 │         vm.warp(block.timestamp + bound(dt, 0, 5 days));
+    │         ────────━━━━━━━━━━━━━━━──────────────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/utils/Fixture.sol:38:55
+   │
+38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+   │                                                       ━━━━━━━━━━━━━━━
+   │
+   ⸬  test/ImdPicksRefundReserve.t.sol:26:30
+   │
+26 │         if (failStatus == 0) vm.warp(block.timestamp + 3 days + 1);
+   │                              ───────────────────────────────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/ImdPicksRefundReserve.t.sol:26:38
+   │
+26 │         if (failStatus == 0) vm.warp(block.timestamp + 3 days + 1);
+   │                              ────────━━━━━━━━━━━━━━━────────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/utils/Fixture.sol:38:55
+   │
+38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+   │                                                       ━━━━━━━━━━━━━━━
+   │
+   ⸬  test/ImdPicksRefundReserve.t.sol:34:9
+   │
+34 │         vm.warp(uint256(esc.getOrder(orderId).deliverBy) + 1);
+   │         ───────────────────────────────────────────────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/utils/Fixture.sol:38:55
+   │
+38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+   │                                                       ━━━━━━━━━━━━━━━
+   │
+   ⸬  test/ImdPicksRefundReserve.t.sol:44:9
+   │
+44 │         vm.warp(uint256(esc.getOrder(orderId).deliverBy) + 1);
+   │         ───────────────────────────────────────────────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/utils/Fixture.sol:38:55
+   │
+38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+   │                                                       ━━━━━━━━━━━━━━━
+   │
+   ⸬  test/ImdPicksRefundReserve.t.sol:58:9
+   │
+58 │         vm.warp(uint256(esc.getOrder(orderId).deliverBy) + 1);
+   │         ───────────────────────────────────────────────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+   ╭▸ test/ImdPicksRefundReserve.t.sol:29:38
+   │
+29 │         if (failStatus == 0) vm.warp(block.timestamp + 1 days); // V8 TOPUP_GRACE
+   │                              ────────━━━━━━━━━━━━━━━────────── `vm.warp` changes this environment here
+   │
+   ├ help: capture it with `vm.getBlockTimestamp()` instead
+   ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/utils/Fixture.sol:38:55
+    │
+ 38 │         (orderId, requestId) = esc.pay(cid, 1, uint40(block.timestamp + 1 hours), BODY);
+    │                                                       ━━━━━━━━━━━━━━━
+    │
+    ⸬  test/ImdPicksRefundReserve.t.sol:179:25
+    │
+179 │             if (s == 0) vm.warp(block.timestamp + 3 days + 1);
+    │                         ───────────────────────────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+warning[environment-read-across-mutation]: `block.timestamp` may be reused across `vm.warp`
+    ╭▸ test/ImdPicksRefundReserve.t.sol:179:33
+    │
+179 │             if (s == 0) vm.warp(block.timestamp + 3 days + 1);
+    │                         ────────━━━━━━━━━━━━━━━────────────── `vm.warp` changes this environment here
+    │
+    ├ help: capture it with `vm.getBlockTimestamp()` instead
+    ╰ help: https://getfoundry.sh/forge/linting/environment-read-across-mutation
+
+No files changed, compilation skipped
+
+Ran 14 tests for test/ImdPicksRefundReserve.t.sol:ImdPicksRefundReserveTest
+[PASS] testFuzz_outcomes_neverOverRefund(uint8,uint256) (runs: 1000, μ: 3275525, ~: 2760639)
+[PASS] test_V8_intakeCompletedWithoutEscrowRecord_notToppedUp() (gas: 730766)
+[PASS] test_V8_lateReport_notToppedUp() (gas: 776073)
+[PASS] test_V8_reportAfterTimeoutRefund_notToppedUp() (gas: 833056)
+[PASS] test_constructor_refusesNonEscrow() (gas: 183596)
+[PASS] test_failedOrder_fullRefund_exactlyOneImd() (gas: 876396)
+[PASS] test_feeOnTransfer_rejected() (gas: 166428)
+[PASS] test_noAdminSurface() (gas: 140689)
+[PASS] test_notRefundedStates_notEligible() (gas: 1485606)
+[PASS] test_onlyOnce() (gas: 871184)
+[PASS] test_reentrancy_viaTokenHook_blocked() (gas: 948115)
+[PASS] test_refusedOrder_notToppedUp() (gas: 728754)
+[PASS] test_reserveTooLow_revertsThenWorksAfterFunding() (gas: 3488952)
+[PASS] test_timeoutOrder_fullRefund() (gas: 719746)
+Suite result: ok. 14 passed; 0 failed; 0 skipped; finished in 1.39s (1.39s CPU time)
+
+Ran 8 tests for test/ImdPicksEscrow.fork.t.sol:ImdPicksEscrowForkTest
+[PASS] test_fork_V1_resultArgsNamingAnotherRequest_ignored() (gas: 968837)
+[PASS] test_fork_gasFigures() (gas: 2420937)
+Logs:
+  gas approve 1 IMD: 50066
+  gas pay (14 events, 7.1 KB body; excl. calldata): 562044
+  gas Intake.complete incl. onResult (paid by the Swarm writer): 87122
+  gas settle (keeper): 195816
+  gas refund (keeper or customer): 110103
+  escrow runtime bytes: 8468
+
+[PASS] test_fork_realIntake_failure_refund() (gas: 631789)
+[PASS] test_fork_realTokenAndIntake_settle() (gas: 810903)
+[PASS] test_fork_refundReserve_fullRefund() (gas: 1807354)
+Logs:
+  gas topUp (real IMD): 138000
+
+[PASS] test_fork_refusedOrder_onlyRefund_noSecondCharge() (gas: 709264)
+[PASS] test_fork_starvedCallback_timeoutRefund() (gas: 660852)
+[PASS] test_fork_tokenFacts() (gas: 40814)
+Suite result: ok. 8 passed; 0 failed; 0 skipped; finished in 1.78s (1.12s CPU time)
+
+Ran 46 tests for test/ImdPicksEscrow.t.sol:ImdPicksEscrowTest
+[PASS] testFuzz_V8_settleXorRefund(uint32,bool) (runs: 1000, μ: 690618, ~: 751711)
+[PASS] testFuzz_invalidEvents_revert(uint8) (runs: 1000, μ: 91120, ~: 91131)
+[PASS] testFuzz_outcomes_conserveValue(uint8,uint256) (runs: 1000, μ: 3764352, ~: 2956038)
+[PASS] testFuzz_pay_anyValidInput(bytes32,uint8,uint16,uint256) (runs: 1000, μ: 545694, ~: 510071)
+[PASS] test_V1_callbackForUncompletedRequest_ignored() (gas: 575586)
+[PASS] test_V1_resultArgsNamingAnotherOpenRequest_ignored() (gas: 1173237)
+[PASS] test_V8_badDeadline_reverts_noCharge() (gas: 520327)
+[PASS] test_V8_deadlineBoundary_exactSecond() (gas: 1467897)
+[PASS] test_V8_lateDelivery_beforeRefund_isLate_refundedNotSettled() (gas: 912629)
+[PASS] test_V8_race_refundThenLateReport_recordedNoFunds() (gas: 860044)
+[PASS] test_V8_unverifiableArtifact_isFailure() (gas: 753025)
+[PASS] test_badEventCounts_revert() (gas: 871932)
+[PASS] test_callbackStarved_timeoutRefund() (gas: 655872)
+[PASS] test_callbacks_onlyIntake() (gas: 502920)
+[PASS] test_constants_exactSplit() (gas: 64736)
+[PASS] test_customerDebit_isExactlyOneImd_onDelivery() (gas: 829042)
+[PASS] test_deliveredOrder_notRefundable() (gas: 596928)
+[PASS] test_duplicateOrder_reverts_noSecondCharge() (gas: 538791)
+[PASS] test_failedOrder_cannotBeChargedAgain_byPayerOrAnyone() (gas: 797268)
+[PASS] test_failedTransferToRecipient_revertsWholeSettle() (gas: 1113217)
+[PASS] test_failureWithoutArgs_noCallback_timeoutRefund() (gas: 647410)
+[PASS] test_failure_refundToPayer_byAnyone() (gas: 803753)
+[PASS] test_falseReturningToken_rejected() (gas: 277762)
+[PASS] test_feeOnTransferToken_rejected() (gas: 321839)
+[PASS] test_insufficientApproval_reverts() (gas: 238887)
+[PASS] test_intakeNotSelling_reverts() (gas: 313567)
+[PASS] test_intakePriceAboveShare_reverts_noCharge() (gas: 321569)
+[PASS] test_intakePriceBelowShare_stillFundsHalf() (gas: 495011)
+[PASS] test_largerApproval_onlyOneImdTaken() (gas: 471847)
+[PASS] test_lateCallback_afterTimeoutRefund_ignored() (gas: 616225)
+[PASS] test_lateResult_afterTimeoutRefund_ignored() (gas: 754862)
+[PASS] test_noAdminSurface() (gas: 5708)
+[PASS] test_onResult_gasUnderStipend_longUri() (gas: 1001583)
+[PASS] test_orderId_boundToPayer_noSquatting() (gas: 795129)
+[PASS] test_orderId_includesChainAndContract() (gas: 1948364)
+[PASS] test_pay_pullsOneImd_fundsSwarm_escrowsHalf() (gas: 570694)
+[PASS] test_reentrancy_refundDuringPay_blocked() (gas: 557682)
+[PASS] test_reentrancy_viaTokenHook_blocked() (gas: 934643)
+[PASS] test_refundThenNewOrder_isASeparateOneImdAnalysis() (gas: 1389314)
+[PASS] test_refund_beforeTimeout_reverts_afterTimeout_ok() (gas: 670592)
+[PASS] test_refusal_status1_refundable() (gas: 711184)
+[PASS] test_settle_beforeDelivery_reverts() (gas: 484933)
+[PASS] test_settle_exactDistribution() (gas: 937947)
+[PASS] test_settle_unknownOrder_reverts() (gas: 37237)
+[PASS] test_staleCallback_afterFailure_ignored() (gas: 658558)
+[PASS] test_unknownRequestCallback_ignored() (gas: 63933)
+Suite result: ok. 46 passed; 0 failed; 0 skipped; finished in 1.88s (1.89s CPU time)
+
+Ran 1 test for test/ImdPicksEscrow.invariant.t.sol:ImdPicksEscrowInvariantTest
+[PASS]
+ImdPicksEscrowInvariantTest invariants:
+[PASS] invariant_balanceEqualsEscrow
+[PASS] invariant_conservation
+[PASS] invariant_noStandingApproval
+[PASS] invariant_reserve
+[PASS] invariant_split
+ ImdPicksEscrowInvariantTest invariants (runs: 128, calls: 7680, reverts: 0)
+
+╭----------+-------------+-------+---------+----------╮
+| Contract | Selector    | Calls | Reverts | Discards |
++=====================================================+
+| Handler  | attack      | 878   | 0       | 13       |
+|----------+-------------+-------+---------+----------|
+| Handler  | deliver     | 816   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | fail        | 825   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | fundReserve | 909   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | pay         | 837   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | refund      | 811   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | settle      | 895   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | topUp       | 867   | 0       | 0        |
+|----------+-------------+-------+---------+----------|
+| Handler  | wait        | 855   | 0       | 0        |
+╰----------+-------------+-------+---------+----------╯
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 3.35s (3.35s CPU time)
+
+Ran 4 test suites in 3.35s (8.40s CPU time): 69 tests passed, 0 failed, 0 skipped (69 total tests)
